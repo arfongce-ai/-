@@ -781,6 +781,15 @@
         display: none;
         gap: 10px;
       }
+      #printPages { display: none; }
+      @media print {
+        @page { size: A4; margin: 0; }
+        body.printing-report { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+        body.printing-report > *:not(#printPages) { display: none !important; }
+        body.printing-report #printPages { display: block !important; }
+        body.printing-report #printPages img { display: block; width: 210mm; height: 296mm; object-fit: contain; break-after: page; }
+        body.printing-report #printPages img:last-child { break-after: auto; }
+      }
       .jpg-preview img {
         width: 100%;
         max-width: 520px;
@@ -2651,6 +2660,34 @@
         border-radius: 50%;
         background: rgba(255,255,255,.22);
       }
+      .capture-record-btn.recording {
+        position: relative;
+        z-index: 5;
+        background: #fff;
+        animation: record-pulse 1s ease-in-out infinite;
+      }
+      .capture-record-btn.recording::after {
+        width: 30px;
+        height: 30px;
+        border-radius: 6px;
+        background: #d61f26;
+      }
+      .capture-record-btn.recording::before {
+        content: attr(aria-label);
+        position: absolute;
+        left: 50%;
+        bottom: calc(100% + 10px);
+        transform: translateX(-50%);
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: #d61f26;
+        color: #fff;
+        font-size: 15px;
+        white-space: nowrap;
+      }
+      @keyframes record-pulse {
+        50% { box-shadow: 0 0 0 12px rgba(243,66,69,.45); }
+      }
       .capture-record-btn:disabled {
         opacity: .55;
       }
@@ -4214,6 +4251,7 @@
       import { compareTextbookPose } from "./textbook-pose-match.mjs";
       import { compareVideoReference } from "./video-reference-match.mjs";
       import { buildTrustedCollectiveProfiles, normalizeCalibrationImport } from "./evidence-calibration.mjs";
+      import { toSeekableMp4 } from "./mp4-flatten.mjs";
       import { POOMSAE_EXERCISE_LIBRARY_COUNT, buildPoomsaeExerciseRecommendations } from "./exercise-library.mjs";
       // ── Firebase 연동(보정 기록 자동 수집) ──
       // 보정 기록을 사장님 Firestore(momgagym-poomsae-coach)에 자동으로 모은다.
@@ -7539,6 +7577,7 @@ function applyBannerToDom(config) {
         const elapsed = Date.now() - recordingStartedAt;
         if (captureRecordingTime) captureRecordingTime.textContent = formatClock(elapsed);
         if (captureRecordDot) captureRecordDot.classList.toggle("on", Boolean(mediaRecorder && mediaRecorder.state === "recording"));
+        if (startRecordBtn) startRecordBtn.classList.toggle("recording", Boolean(mediaRecorder && mediaRecorder.state === "recording"));
         if (startRecordBtn && mediaRecorder && mediaRecorder.state === "recording") {
           startRecordBtn.textContent = `녹화 중 ${formatClock(elapsed)}`;
           startRecordBtn.setAttribute("aria-label", `녹화 중 ${formatClock(elapsed)}`);
@@ -7552,7 +7591,7 @@ function applyBannerToDom(config) {
         const base = {
           width: { ideal: standard.width },
           height: { ideal: standard.height },
-          frameRate: { ideal: 60 }
+          frameRate: { ideal: 30 }
         };
         if (deviceId) base.deviceId = { exact: deviceId };
         else base.facingMode = exactRear ? { exact: "environment" } : { ideal: "environment" };
@@ -7568,12 +7607,12 @@ function applyBannerToDom(config) {
         const attempts = deviceId ? [
           { video: captureVideoConstraints(deviceId, "full", landscape), audio: false },
           { video: captureVideoConstraints(deviceId, "loose", landscape), audio: false },
-          { video: { deviceId: { exact: deviceId }, frameRate: { ideal: 60 } }, audio: false }
+          { video: { deviceId: { exact: deviceId }, frameRate: { ideal: 30 } }, audio: false }
         ] : [
           { video: captureVideoConstraints("", "full", landscape, true), audio: false },
           { video: captureVideoConstraints("", "loose", landscape, true), audio: false },
           { video: captureVideoConstraints("", "full", landscape, false), audio: false },
-          { video: { facingMode: { ideal: "environment" }, frameRate: { ideal: 60 } }, audio: false }
+          { video: { facingMode: { ideal: "environment" }, frameRate: { ideal: 30 } }, audio: false }
         ];
         if (!deviceId) {
           attempts.push({ video: true, audio: false });
@@ -7804,6 +7843,8 @@ function applyBannerToDom(config) {
       }
       function startRecording() {
         if (mediaRecorder && mediaRecorder.state === "recording") {
+          if (Date.now() - recordingStartedAt < 1500) return; // 연속 두 번 눌려 바로 끝나는 것을 막는다.
+          navigator.vibrate?.([60, 60, 60]);
           try { mediaRecorder.requestData?.(); } catch (error) { /* noop */ }
           mediaRecorder.stop();
           return;
@@ -7822,20 +7863,22 @@ function applyBannerToDom(config) {
         recordingLandscape = captureIsLandscapeMode();
         beginCaptureRecordingStats();
         const recordingStream = createCaptureRecordingStream(recordingLandscape);
-        // 60fps는 프레임이 두 배라 기본 비트레이트로는 화질이 떨어진다.
-        const videoBitsPerSecond = captureQuality === "high" ? 10000000 : 6000000;
+        const videoBitsPerSecond = captureQuality === "high" ? 5000000 : 2500000;
         mediaRecorder = new MediaRecorder(recordingStream, mimeType ? { mimeType, videoBitsPerSecond } : { videoBitsPerSecond });
         const recorder = mediaRecorder;
         recorder.addEventListener("dataavailable", (event) => { if (event.data && event.data.size) recordingChunks.push(event.data); });
-        recorder.addEventListener("stop", () => {
+        recorder.addEventListener("stop", async () => {
           clearInterval(recordingTimerId);
+          // 파일을 정리하는 동안 다시 눌러 새 녹화가 겹치지 않게 잠근다.
+          startRecordBtn.disabled = true;
+          startRecordBtn.classList.remove("recording");
           if (captureComposeRaf) cancelAnimationFrame(captureComposeRaf);
           captureComposeRaf = 0;
           const durationMs = Math.min(Date.now() - recordingStartedAt, MAX_RECORDING_MS);
           const captureSession = finishCaptureRecordingStats(durationMs);
           const type = recorder.mimeType || mimeType || "video/webm";
           const ext = type.includes("mp4") ? "mp4" : "webm";
-          const blob = new Blob(recordingChunks, { type });
+          const blob = await toSeekableMp4(new Blob(recordingChunks, { type }));
           if (!blob.size) {
             alert("저장된 영상 데이터가 없습니다. 다시 녹화해 주세요.");
             startRecordBtn.disabled = false;
@@ -7865,6 +7908,7 @@ function applyBannerToDom(config) {
           handleCaptureOrientationChange();
         });
         mediaRecorder.start(250);
+        navigator.vibrate?.(80);
         recordingTimerId = setInterval(updateRecordingTimer, 200);
         updateRecordingTimer();
         startRecordBtn.disabled = false;
@@ -8205,7 +8249,7 @@ function applyBannerToDom(config) {
         };
         if (captureComposeRaf) cancelAnimationFrame(captureComposeRaf);
         draw();
-        return canvas.captureStream(60);
+        return canvas.captureStream(30);
       }
       function drawRecordingTimecode(ctx, width, height) {
         const elapsed = Math.max(0, Date.now() - recordingStartedAt);
@@ -9310,6 +9354,68 @@ function applyBannerToDom(config) {
         } catch (error) {
           console.warn("JPG open link failed.", error);
         }
+      }
+      // 긴 리포트를 항목 경계에서 나눠 A4 비율(210×297) 페이지로 만든다.
+      function reportPageSlices(breaks, total, pageHeight, topMargin) {
+        const slices = [];
+        let start = 0;
+        while (start < total) {
+          const margin = slices.length ? topMargin : 0;
+          const limit = start + pageHeight - margin;
+          let end = total;
+          if (total > limit) {
+            const fits = breaks.filter((point) => point > start && point <= limit);
+            end = fits.length ? Math.max(...fits) : limit;
+          }
+          slices.push({ start, height: end - start, margin });
+          start = end;
+        }
+        return slices;
+      }
+      function splitReportIntoA4Pages(source, breaks) {
+        const pageHeight = Math.round(source.width * 297 / 210);
+        return reportPageSlices(breaks, source.height, pageHeight, 60).map((slice) => {
+          const page = document.createElement("canvas");
+          page.width = source.width;
+          page.height = pageHeight;
+          const ctx = page.getContext("2d");
+          ctx.fillStyle = "#f7f8fb";
+          ctx.fillRect(0, 0, page.width, page.height);
+          ctx.drawImage(source, 0, slice.start, source.width, slice.height, 0, slice.margin, source.width, slice.height);
+          return page;
+        });
+      }
+      // 2쪽 이후 미리보기와 인쇄 버튼. 인쇄할 때는 이 페이지 그림만 A4 한 장씩 나온다.
+      function showReportPages(urls) {
+        jpgPreviewBox.querySelectorAll(".report-extra").forEach((node) => node.remove());
+        let printPages = document.getElementById("printPages");
+        if (!printPages) {
+          printPages = document.createElement("div");
+          printPages.id = "printPages";
+          document.body.appendChild(printPages);
+        }
+        const image = (url, index) => {
+          const img = document.createElement("img");
+          img.src = url;
+          img.alt = `리포트 ${index + 1}/${urls.length}쪽`;
+          return img;
+        };
+        printPages.replaceChildren(...urls.map(image));
+        urls.slice(1).forEach((url, index) => {
+          const img = image(url, index + 1);
+          img.className = "report-extra";
+          jpgPreviewBox.insertBefore(img, jpgOpenLink);
+        });
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "report-extra";
+        button.textContent = `A4 인쇄 (${urls.length}쪽)`;
+        button.addEventListener("click", () => {
+          document.body.classList.add("printing-report");
+          window.addEventListener("afterprint", () => document.body.classList.remove("printing-report"), { once: true });
+          window.print();
+        });
+        jpgPreviewBox.appendChild(button);
       }
       const segmentsEl = document.getElementById("segments");
       const segmentTitle = document.getElementById("segmentTitle");
@@ -11646,22 +11752,26 @@ function applyBannerToDom(config) {
         wrap("이 결과는 영상 관절 좌표 기반 수련 피드백입니다. 실제 물리적 힘이나 공식 심사 판정을 직접 측정하지 않습니다.", 110, noticeTop + 78, 1160, 24, "#78350f");
         text(`Generated · ${new Date().toLocaleString()}`, 70, footerY, 22, "#6b7280");
 
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
-        jpgPreview.src = dataUrl;
-        setJpgOpenLinkFromCanvas(canvas);
+        const pages = splitReportIntoA4Pages(canvas, [weakSectionTop - 20, exerciseSectionTop - 20, noticeTop - 20]);
+        const pageUrls = pages.map((page) => page.toDataURL("image/jpeg", 0.92));
+        jpgPreview.src = pageUrls[0];
+        setJpgOpenLinkFromCanvas(pages[0]);
+        showReportPages(pageUrls);
         jpgPreviewBox.style.display = "grid";
 
-        try {
-          const a = document.createElement("a");
-          a.href = dataUrl;
-          a.download = `poomsae-${latestReport.poomsae?.id || "report"}-a4-card-report.jpg`;
-          a.rel = "noopener";
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-        } catch (error) {
-          console.warn("JPG download was blocked by the browser.", error);
-        }
+        pageUrls.forEach((url, index) => {
+          try {
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `poomsae-${latestReport.poomsae?.id || "report"}-a4-${index + 1}of${pageUrls.length}.jpg`;
+            a.rel = "noopener";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          } catch (error) {
+            console.warn("JPG download was blocked by the browser.", error);
+          }
+        });
 
         reportOutput.value = "A4 리포트 JPG가 생성되었습니다.\n\nPC: 자동 저장이 안 되면 `JPG 새 탭으로 열기`를 눌러 저장하세요.\n폰/태블릿: 이미지를 길게 눌러 사진으로 저장하세요.";
       }
