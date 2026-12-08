@@ -30,6 +30,7 @@ const ENGINE_ASSETS = [
   "./cloud-queue.mjs",
   "./evidence-calibration.mjs",
   "./exercise-library.mjs",
+  "./mp4-flatten.mjs",
   "./textbook-pose-match.mjs",
   "./video-reference-match.mjs",
   "./vendor/mediapipe/tasks-vision/vision_bundle.mjs",

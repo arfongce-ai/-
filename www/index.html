@@ -8239,13 +8239,18 @@ function applyBannerToDom(config) {
         canvas.height = size.height;
         captureComposeCanvas = canvas;
         const ctx = canvas.getContext("2d", { alpha: false });
-        const draw = () => {
+        // 녹화는 30fps이므로 합성도 30fps로만 한다(60~120Hz 화면에서 같은 그림을 반복해 그리지 않음).
+        const frameIntervalMs = 1000 / 30;
+        let nextDrawAt = 0;
+        const draw = (now = performance.now()) => {
+          captureComposeRaf = requestAnimationFrame(draw);
+          if (now < nextDrawAt - 4) return;
+          nextDrawAt = Math.max(nextDrawAt + frameIntervalMs, now);
           ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height);
           drawContainVideo(ctx, capturePreview, canvas.width, canvas.height, captureZoomScale(), rotation);
           if (captureSkeletonEnabled) drawRecordingSkeleton(ctx, capturePreview, captureLatestLandmarks, canvas.width, canvas.height, rotation);
           if (captureTrajectoryEnabled) drawRecordingTrails(ctx, capturePreview, canvas.width, canvas.height, rotation);
           if (mediaRecorder && mediaRecorder.state === "recording") drawRecordingTimecode(ctx, canvas.width, canvas.height);
-          captureComposeRaf = requestAnimationFrame(draw);
         };
         if (captureComposeRaf) cancelAnimationFrame(captureComposeRaf);
         draw();
@@ -8339,6 +8344,7 @@ function applyBannerToDom(config) {
           return;
         }
         if (captureCameraStatus) captureCameraStatus.textContent = "카메라 연결됨 · 스켈레톤 모델 준비 완료";
+        await configureCapturePoseCount(landmarker);
         let result = null;
         try {
           result = landmarker.detectForVideo(capturePreview, nextCaptureDetectTimestamp());
@@ -8374,6 +8380,18 @@ function applyBannerToDom(config) {
         if (captureTrajectoryEnabled) {
           const ctx = captureCanvas.getContext("2d");
           drawCaptureTrails(ctx, capturePreview, displayedLandmarks);
+        }
+      }
+      // 혼자 촬영할 때 3명을 찾게 두면 빈 자리를 찾느라 매번 사람 탐색을 다시 해 녹화가 끊긴다.
+      let captureConfiguredPoseCount = 3; // loadCaptureModel의 초기값
+      async function configureCapturePoseCount(landmarker) {
+        const wanted = capturePoseMode === "single" ? 1 : 3;
+        if (wanted === captureConfiguredPoseCount || typeof landmarker.setOptions !== "function") return;
+        captureConfiguredPoseCount = wanted;
+        try {
+          await landmarker.setOptions({ numPoses: wanted });
+        } catch (error) {
+          console.warn("Capture pose count could not be updated.", error);
         }
       }
       const CAPTURE_RECORDING_DETECT_INTERVAL_MS = 80; // 초당 최대 약 12회
@@ -10095,6 +10113,9 @@ function applyBannerToDom(config) {
       let analysisTimestampOffsetMs = 0;
       const SEEK_EPSILON_SECONDS = 0.025;
       const SEEK_TIMEOUT_MS = 1500;
+      const SEEK_FRAME_AHEAD_SECONDS = 0.05;
+      const SEEK_FRAME_BEHIND_SECONDS = 1.0;
+      const SEEK_FRAME_GRACE_MS = 400;
 
       const keyIndexesByType = {
         hold: [11, 12, 23, 24, 27, 28],
@@ -12036,10 +12057,26 @@ function applyBannerToDom(config) {
         lastDetectTimestampMs = ts;
         return ts;
       }
+      // 영상 요소를 모델에 직접 넘기면 seek 직후에는 모델이 읽는 프레임이 실행마다 달라질 수 있다
+      // (같은 영상인데 관절 좌표·점수가 흔들림). 현재 프레임을 캔버스에 고정한 뒤 그 그림을 검출한다.
+      let analysisFrameCanvas = null;
+      function freezeAnalysisFrame() {
+        const width = video?.videoWidth || 0;
+        const height = video?.videoHeight || 0;
+        if (!width || !height) return video;
+        const canvas = analysisFrameCanvas || document.createElement("canvas");
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        analysisFrameCanvas = canvas;
+        const ctx = canvas.getContext("2d", { alpha: false });
+        if (!ctx) return video;
+        ctx.drawImage(video, 0, 0, width, height);
+        return canvas;
+      }
       function detectPoseAt(suggestedTimestampMs) {
         const ts = nextAnalysisDetectTimestamp(suggestedTimestampMs);
         try {
-          return poseLandmarker.detectForVideo(video, ts);
+          return poseLandmarker.detectForVideo(freezeAnalysisFrame(), ts);
         } catch (error) {
           // 한 프레임 검출 실패가 분석 전체를 중단시키지 않도록 빈 결과로 대체한다.
           console.warn("Pose detection skipped for one frame.", error);
@@ -12110,8 +12147,8 @@ function applyBannerToDom(config) {
 
       // seek 후 실제로 디코딩/페인트된 프레임 시각을 반환한다.
       // 반환값(actualTime)을 분석 결과 시각으로 기록하면 영상과 분석이 정확히 정렬된다.
-      // fast=true 이면 화면 페인트(rVFC/double-rAF) 대기를 건너뛰고 seeked 직후 즉시 반환한다.
-      // 경계 탐색처럼 좌표만 필요하고 표시 정밀도가 불필요한 경우에 사용해 속도를 높인다.
+      // fast=true(분석 샘플링)는 목표 시각의 새 프레임이 실제로 나온 것까지 확인한다.
+      // seeked만 믿으면 가끔 이전·중간 프레임을 검출해 같은 영상의 점수가 실행마다 달라진다.
       function waitForSeek(time, fast = false) {
         return new Promise((resolve) => {
           const target = Math.min(Math.max(time, 0), Math.max(video.duration - 0.05, 0));
@@ -12119,10 +12156,30 @@ function applyBannerToDom(config) {
           let settled = false;
           let timer = null;
           let frameHandle = null;
+          let seeked = false;
+          let targetFramePresented = false;
+          let graceTimer = null;
+          const watchTargetFrame = () => {
+            frameHandle = video.requestVideoFrameCallback((_now, meta) => {
+              if (settled) return;
+              // 가변 프레임 영상은 목표 시각의 프레임이 한참 앞에서 시작할 수 있어 앞쪽은 넉넉히 허용한다.
+              const offset = meta && Number.isFinite(meta.mediaTime) ? meta.mediaTime - safeTarget : 0;
+              if (offset > SEEK_FRAME_AHEAD_SECONDS || offset < -SEEK_FRAME_BEHIND_SECONDS) {
+                watchTargetFrame();
+                return;
+              }
+              targetFramePresented = true;
+              if (seeked) finish(video.currentTime);
+            });
+          };
           const finish = (actualTime) => {
             if (settled) return;
             settled = true;
             if (timer) clearTimeout(timer);
+            if (graceTimer) clearTimeout(graceTimer);
+            if (frameHandle != null && SUPPORTS_RVFC) {
+              try { video.cancelVideoFrameCallback(frameHandle); } catch (error) { /* noop */ }
+            }
             video.removeEventListener("seeked", onSeeked);
             const resolved = Number.isFinite(actualTime) ? actualTime : video.currentTime;
             resolve(Number.isFinite(resolved) ? resolved : safeTarget);
@@ -12132,9 +12189,14 @@ function applyBannerToDom(config) {
           const alreadyThere = Number.isFinite(safeTarget)
             && Math.abs(video.currentTime - safeTarget) <= SEEK_EPSILON_SECONDS;
           const onSeeked = () => {
-            // 빠른 경로: 페인트 완료 대기 없이 seeked 직후 바로 반환.
             if (fast) {
-              finish(video.currentTime);
+              seeked = true;
+              if (alreadyThere || targetFramePresented || !SUPPORTS_RVFC) {
+                finish(video.currentTime);
+              } else {
+                // 화면이 가려지는 등 프레임 알림이 오지 않으면 잠깐만 더 기다리고 진행한다.
+                graceTimer = setTimeout(() => finish(video.currentTime), SEEK_FRAME_GRACE_MS);
+              }
               return;
             }
             if (SUPPORTS_RVFC) {
@@ -12150,9 +12212,6 @@ function applyBannerToDom(config) {
             waitForPaint().then(() => finish(video.currentTime));
           };
           timer = setTimeout(() => {
-            if (frameHandle != null && SUPPORTS_RVFC) {
-              try { video.cancelVideoFrameCallback(frameHandle); } catch (error) { /* noop */ }
-            }
             finish(video.currentTime);
           }, SEEK_TIMEOUT_MS);
           video.addEventListener("seeked", onSeeked);
@@ -12162,6 +12221,8 @@ function applyBannerToDom(config) {
               video.removeEventListener("seeked", onSeeked);
               onSeeked();
             } else {
+              // 알림을 놓치지 않도록 seek를 시작하기 전에 등록한다.
+              if (fast && SUPPORTS_RVFC) watchTargetFrame();
               video.currentTime = safeTarget;
             }
           } catch (error) {
