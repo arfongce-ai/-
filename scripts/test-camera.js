@@ -1,4 +1,4 @@
-// 촬영 카메라: 후면 고정 + 60fps.
+// 촬영 카메라: 후면 고정 + 30fps.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -43,7 +43,7 @@ test('rear stream and PC webcam are kept', async () => {
   assert.deepEqual(opened, []);
 });
 
-test('camera and recording request 60fps', () => {
-  assert.match(extractFunction('captureVideoConstraints'), /frameRate: \{ ideal: 60 \}/);
-  assert.match(extractFunction('createCaptureRecordingStream'), /captureStream\(60\)/);
+test('camera and recording request 30fps', () => {
+  assert.match(extractFunction('captureVideoConstraints'), /frameRate: \{ ideal: 30 \}/);
+  assert.match(extractFunction('createCaptureRecordingStream'), /captureStream\(30\)/);
 });

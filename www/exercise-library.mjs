@@ -796,6 +796,12 @@ function whyText(need) {
   return [where, subject, NEED_PHRASE[area] || "보강이 필요해요"].filter(Boolean).join(" ");
 }
 
+// '보강운동'으로 추천하는 것은 근력·안정·가동성 운동뿐. 품새 기술 연습(끝 정지·스냅·서기·차기 반복)은 제외한다.
+const PRACTICE_KINDS = new Set(["finish_drill", "speed_drill", "technique_hand", "technique_iso", "kick_drill", "guard_hold", "stance_hold", "stance_move", "turn_stop", "breathing"]);
+const PRACTICE_VARIANTS = new Set(["poomsae", "stance", "kick", "arm_tech", "line"]);
+// 맞는 운동이 없는 약점은 같은 동작을 받쳐 주는 몸통 안정 운동으로 잇는다.
+const NEED_FALLBACK = { snap: "stillness:any", velocity: "velocity:any" };
+
 export function buildPoomsaeExerciseRecommendations(report, options = {}) {
   const issueCounts = Array.isArray(report?.summary?.issue_counts) ? report.summary.issue_counts : [];
   const score100 = numberOr(report?.summary?.score_100, numberOr(report?.summary?.average_power_finish_score, 75));
@@ -806,11 +812,13 @@ export function buildPoomsaeExerciseRecommendations(report, options = {}) {
   const examMode = (report?.training_mode || options.trainingMode) !== "competition";
   const maxLevel = score100 < 60 ? 1 : score100 < 82 ? 1 : 2;
 
-  const needs = collectNeeds(report);
+  // 끝 멈춤 미확인(측정 못 함)과 박자(연습 문제)는 운동을 추천할 근거가 아니다.
+  const needs = collectNeeds(report).filter((need) => need.key !== "finish_check" && need.key !== "rhythm");
   if (!needs.length) needs.push({ key: "general", weight: 0.1, labels: [], reasonKey: "general" });
-  const allowed = (exercise) => exercise.level_index <= maxLevel && (!examMode || !exercise.special_equipment);
+  const allowed = (exercise) => !PRACTICE_VARIANTS.has(exercise.variant) && exercise.level_index <= maxLevel && (!examMode || !exercise.special_equipment);
   const bases = new Map();
   POOMSAE_EXERCISE_LIBRARY.forEach((exercise) => {
+    if (PRACTICE_KINDS.has(exercise.kind)) return;
     if (!bases.has(exercise.base_id)) bases.set(exercise.base_id, []);
     bases.get(exercise.base_id).push(exercise);
   });
@@ -825,12 +833,14 @@ export function buildPoomsaeExerciseRecommendations(report, options = {}) {
       if (picks.length >= limit) break;
       if (round === 0 && picks.some((pick) => pick.needKey === need.key)) continue;
       let best = null;
+      const direct = [...bases.values()].some((variants) => focusMatch(variants[0].focus, need.key) > 0);
+      const matchKey = direct ? need.key : (NEED_FALLBACK[need.key.split(":")[0]] || need.key);
       for (const [baseId, variants] of bases) {
         if (usedBases.has(baseId)) continue;
         const base = variants[0];
         const match = need.key === "general"
           ? (base.focus.includes("general") ? 1 : 0)
-          : focusMatch(base.focus, need.key);
+          : focusMatch(base.focus, matchKey);
         if (!(match > 0)) continue;
         const needArea = need.key.split(":")[0];
         const affinity = (NEED_CATEGORY_AFFINITY[needArea]?.[base.category_key] || 0) + (NEED_KIND_AFFINITY[needArea]?.[base.kind] || 0);
