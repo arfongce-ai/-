@@ -8376,11 +8376,17 @@ function applyBannerToDom(config) {
           drawCaptureTrails(ctx, capturePreview, displayedLandmarks);
         }
       }
+      const CAPTURE_RECORDING_DETECT_INTERVAL_MS = 80; // 초당 최대 약 12회
       function startCapturePoseLoop() {
         if (capturePoseLoopStarted) return;
         capturePoseLoopStarted = true;
+        let lastDetectedAt = 0;
         const loop = async () => {
           try {
+            // 녹화 중에는 인식 횟수를 줄여 영상 합성에 여유를 준다(화면의 골격은 직전 결과 유지).
+            const recording = Boolean(mediaRecorder && mediaRecorder.state === "recording");
+            if (recording && performance.now() - lastDetectedAt < CAPTURE_RECORDING_DETECT_INTERVAL_MS) return;
+            lastDetectedAt = performance.now();
             await renderCapturePoseFrame();
           } catch (error) {
             console.warn("Capture pose frame skipped.", error);

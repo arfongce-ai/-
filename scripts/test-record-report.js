@@ -41,3 +41,20 @@ test('recommendations are conditioning exercises, not technique practice', async
     assert.notEqual(pick.focus_need, 'finish_check');
   }
 });
+
+test('live pose detection is limited while recording and unchanged otherwise', async () => {
+  const start = html.indexOf('      const CAPTURE_RECORDING_DETECT_INTERVAL_MS');
+  const end = html.indexOf('\n      }\n', html.indexOf('function startCapturePoseLoop', start)) + 8;
+  for (const [state, expected] of [['recording', 11], ['inactive', 60]]) {
+    let now = 1000, calls = 0, next = null;
+    const context = vm.createContext({
+      console, Boolean, performance: { now: () => now }, mediaRecorder: { state },
+      capturePoseLoopStarted: false, renderCapturePoseFrame: async () => { calls += 1; },
+      requestAnimationFrame: (fn) => { next = fn; }
+    });
+    vm.runInContext(html.slice(start, end), context);
+    context.startCapturePoseLoop();
+    for (let i = 0; i < 60; i += 1) { await next(); now += 1000 / 60; } // 화면 60Hz로 1초
+    assert.ok(Math.abs(calls - expected) <= 1, `${state}: ${calls}`);
+  }
+});
