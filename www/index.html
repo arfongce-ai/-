@@ -17216,9 +17216,32 @@ function applyBannerToDom(config) {
       safeInit("setupBackNavigationGuard", () => setupBackNavigationGuard());
       if ("serviceWorker" in navigator) {
         // 이전 설치본이 /poomsae/ 경로를 계속 제공하지 않도록 모든 서비스워커를 제거한다.
-        window.addEventListener("load", () => navigator.serviceWorker.getRegistrations()
-          .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
-          .catch((error) => console.warn("서비스워커 제거 실패:", error)));
+        // 옛 서비스워커가 아직 이 페이지를 제어 중이었다면(= 배포된 새 파일 대신 자기 캐시의 옛 .mjs를 내줬을
+        // 수 있음) 캐시까지 비우고 한 번만 새로 읽는다. 그래서 새로고침 한 번이면 항상 최신 파일이 적용된다.
+        // sessionStorage 표시로 무한 새로고침을 막고, 서비스워커가 없던 기기는 아무것도 바뀌지 않는다.
+        window.addEventListener("load", async () => {
+          try {
+            const wasControlled = !!navigator.serviceWorker.controller;
+            const registrations = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(registrations.map((registration) => registration.unregister()));
+            if (wasControlled || registrations.length) {
+              if (window.caches && caches.keys) {
+                const keys = await caches.keys();
+                await Promise.all(keys.map((key) => caches.delete(key)));
+              }
+            }
+            if (wasControlled) {
+              let alreadyReloaded = false;
+              try { alreadyReloaded = sessionStorage.getItem("poomsae_sw_cleanup_reload") === "1"; } catch (e) { alreadyReloaded = true; }
+              if (!alreadyReloaded && !isAnalyzing) {
+                try { sessionStorage.setItem("poomsae_sw_cleanup_reload", "1"); } catch (e) { return; }
+                location.reload();
+              }
+            }
+          } catch (error) {
+            console.warn("서비스워커 제거 실패:", error);
+          }
+        });
       }
 
       // 파일의 앞·뒤 일부를 읽어 HEVC 박스(hvc1/hev1/hvcC)가 있는지 확인한다(이름 의존 없이).

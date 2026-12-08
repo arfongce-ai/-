@@ -698,3 +698,63 @@ test('cascade adjust: no change means no rebuild and no learning record', async 
   assert.equal(calls.length, 0);
   assert.equal(corrections.length, 0);
 });
+
+// ── 새로고침 한 번에 최신 파일이 적용되는지(웹·APK) ──
+function swCleanupHarness({ controller, registrations, cacheKeys, reloaded = false, analyzing = false, storageThrows = false }) {
+  const log = { unregistered: 0, deleted: [], reloads: 0 };
+  let loadHandler = null;
+  const session = new Map(reloaded ? [['poomsae_sw_cleanup_reload', '1']] : []);
+  const context = vm.createContext({
+    navigator: { serviceWorker: { controller, getRegistrations: async () => registrations.map(() => ({ unregister: async () => { log.unregistered += 1; } })) } },
+    window: { caches: {}, addEventListener: (name, fn) => { if (name === 'load') loadHandler = fn; } },
+    caches: { keys: async () => cacheKeys, delete: async (key) => { log.deleted.push(key); return true; } },
+    sessionStorage: storageThrows
+      ? { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } }
+      : { getItem: (key) => session.get(key) ?? null, setItem: (key, value) => session.set(key, value) },
+    location: { reload: () => { log.reloads += 1; } },
+    isAnalyzing: analyzing,
+    console, Promise
+  });
+  const start = html.indexOf('if ("serviceWorker" in navigator) {', html.indexOf('safeInit("setupBackNavigationGuard"'));
+  assert.ok(start > 0, 'service worker cleanup block missing');
+  const end = html.indexOf('\n      }\n', start);
+  vm.runInContext(html.slice(start, end + '\n      }'.length), context);
+  return { run: async () => { await loadHandler(); }, log };
+}
+
+test('refresh: a leftover service worker is removed, caches cleared and the page reloads once', async () => {
+  const h = swCleanupHarness({ controller: {}, registrations: [1], cacheKeys: ['poomsae-v10'] });
+  await h.run();
+  assert.equal(h.log.unregistered, 1);
+  assert.deepEqual(h.log.deleted, ['poomsae-v10']);
+  assert.equal(h.log.reloads, 1);
+});
+
+test('refresh: no reload loop (second load in the same session, blocked storage, or while analyzing)', async () => {
+  for (const options of [{ reloaded: true }, { storageThrows: true }, { analyzing: true }]) {
+    const h = swCleanupHarness({ controller: {}, registrations: [1], cacheKeys: ['x'], ...options });
+    await h.run();
+    assert.equal(h.log.reloads, 0, JSON.stringify(options));
+    assert.deepEqual(h.log.deleted, ['x']);
+  }
+});
+
+test('refresh: devices without a service worker are left alone (no cache deletion, no reload)', async () => {
+  const h = swCleanupHarness({ controller: null, registrations: [], cacheKeys: ['app-data'] });
+  await h.run();
+  assert.equal(h.log.unregistered, 0);
+  assert.deepEqual(h.log.deleted, []);
+  assert.equal(h.log.reloads, 0);
+});
+
+test('refresh: _headers never makes engine files immutable and detaches the global no-store for them', () => {
+  const headers = fs.readFileSync(path.join(root, 'www/_headers'), 'utf8').replace(/\r\n/g, '\n');
+  assert.doesNotMatch(headers.replace(/^#.*$/gm, ''), /immutable/);
+  for (const prefix of ['/models/*', '/vendor/*']) {
+    const block = headers.split(/\n\n/).find((b) => b.split('\n').some((line) => line.trim() === prefix));
+    assert.ok(block, prefix);
+    assert.match(block, /^\s*! Cache-Control$/m, `${prefix} must detach the global Cache-Control`);
+    assert.match(block, /Cache-Control: public, max-age=0, must-revalidate/);
+  }
+  assert.match(headers, /\/index\.html\n\s+Cache-Control: no-store/);
+});
