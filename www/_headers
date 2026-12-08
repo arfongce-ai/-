@@ -16,8 +16,13 @@
 /manifest.webmanifest
   Cache-Control: no-store
 
+# 큰 엔진 파일(모델·MediaPipe)은 매번 다시 받지 않되, 파일이 바뀌면 새로고침 한 번에 바로 반영되도록
+# 1년 immutable 대신 매번 서버에 확인(변경 없으면 304로 내용 재다운로드 없음)한다.
+# 맨 위 '/*'의 no-store와 합쳐지지 않도록 '! Cache-Control'로 먼저 떼어 낸다.
 /models/*
-  Cache-Control: public, max-age=31536000, immutable
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
 
 /vendor/*
-  Cache-Control: public, max-age=31536000, immutable
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
