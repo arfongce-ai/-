@@ -7551,7 +7551,8 @@ function applyBannerToDom(config) {
         const supported = navigator.mediaDevices?.getSupportedConstraints?.() || {};
         const base = {
           width: { ideal: standard.width },
-          height: { ideal: standard.height }
+          height: { ideal: standard.height },
+          frameRate: { ideal: 60 }
         };
         if (deviceId) base.deviceId = { exact: deviceId };
         else base.facingMode = exactRear ? { exact: "environment" } : { ideal: "environment" };
@@ -7567,12 +7568,12 @@ function applyBannerToDom(config) {
         const attempts = deviceId ? [
           { video: captureVideoConstraints(deviceId, "full", landscape), audio: false },
           { video: captureVideoConstraints(deviceId, "loose", landscape), audio: false },
-          { video: { deviceId: { exact: deviceId } }, audio: false }
+          { video: { deviceId: { exact: deviceId }, frameRate: { ideal: 60 } }, audio: false }
         ] : [
           { video: captureVideoConstraints("", "full", landscape, true), audio: false },
           { video: captureVideoConstraints("", "loose", landscape, true), audio: false },
           { video: captureVideoConstraints("", "full", landscape, false), audio: false },
-          { video: { facingMode: { ideal: "environment" } }, audio: false }
+          { video: { facingMode: { ideal: "environment" }, frameRate: { ideal: 60 } }, audio: false }
         ];
         if (!deviceId) {
           attempts.push({ video: true, audio: false });
@@ -7590,7 +7591,7 @@ function applyBannerToDom(config) {
       function captureWideCameraScore(device) {
         const label = String(device?.label || "").toLowerCase();
         if (!label) return -1000;
-        if (/front|user|전면|selfie/.test(label)) return -1000;
+        if (/front|user|전면|앞면|selfie/.test(label)) return -1000;
         let score = /back|rear|environment|후면/.test(label) ? 20 : 0;
         if (/ultra[\s_-]*wide|ultrawide|초광각|0[.,][4567]\s*x|wide[\s_-]*angle/.test(label)) score += 220;
         else if (/wide|광각/.test(label)) score += 70;
@@ -7609,6 +7610,28 @@ function applyBannerToDom(config) {
           return null;
         }
       }
+      function isFrontCaptureTrack(track) {
+        if (!track) return false;
+        const facing = String(track.getSettings?.().facingMode || "");
+        if (facing) return facing === "user";
+        return /front|user|전면|앞면|selfie/.test(String(track.label || "").toLowerCase());
+      }
+      // 제약 조건만으로 전면이 열리는 기기가 있어, 열린 뒤 확인하고 후면 이름의 카메라로 바꾼다.
+      async function ensureRearCaptureStream(stream, landscape) {
+        if (!isFrontCaptureTrack(stream.getVideoTracks?.()[0]) || !navigator.mediaDevices?.enumerateDevices) return stream;
+        captureWideCameraId = "";
+        const rears = (await navigator.mediaDevices.enumerateDevices().catch(() => []))
+          .filter((device) => device.kind === "videoinput" && /back|rear|environment|후면|뒷면/i.test(device.label || ""))
+          .sort((a, b) => captureWideCameraScore(b) - captureWideCameraScore(a));
+        if (!rears.length) return stream;
+        // 일부 폰은 카메라를 동시에 두 개 열 수 없어 전면을 먼저 닫는다.
+        stream.getTracks().forEach((track) => track.stop());
+        for (const device of rears) {
+          try { return await openCaptureStreamForDevice(device.deviceId, landscape); }
+          catch (error) { console.warn("Rear camera unavailable.", error); }
+        }
+        return openCaptureStreamForDevice("", landscape);
+      }
       async function requestCaptureStream(landscape = captureIsLandscapeMode()) {
         let stream = null;
         if (captureWideCameraId) {
@@ -7616,6 +7639,7 @@ function applyBannerToDom(config) {
           catch (error) { captureWideCameraId = ""; }
         }
         if (!stream) stream = await openCaptureStreamForDevice("", landscape);
+        stream = await ensureRearCaptureStream(stream, landscape);
         const wideCamera = await findWidestCaptureCamera();
         const currentTrack = stream.getVideoTracks?.()[0];
         const currentDeviceId = String(currentTrack?.getSettings?.().deviceId || "");
@@ -7663,6 +7687,9 @@ function applyBannerToDom(config) {
         syncCaptureOrientationState();
         startRecordBtn.disabled = false;
         if (captureCameraStatus) captureCameraStatus.textContent = `카메라 연결됨 · ${captureCurrentCameraLabel || "후면 카메라"} · ${preferredZoomApplied ? "0.5x 우선 적용" : "초광각 최대 화각"} · 비율 보정`;
+        const activeVideoTrack = captureVideoTrack();
+        const fps = Math.round(Number(activeVideoTrack?.getSettings?.().frameRate) || 0);
+        showCaptureSaveHud(`${isFrontCaptureTrack(activeVideoTrack) ? "전면" : "후면"} 카메라${fps ? ` · ${fps}fps` : ""}`, 2500);
         startCapturePoseLoop();
       }
       function releaseCaptureCamera() {
@@ -7795,7 +7822,9 @@ function applyBannerToDom(config) {
         recordingLandscape = captureIsLandscapeMode();
         beginCaptureRecordingStats();
         const recordingStream = createCaptureRecordingStream(recordingLandscape);
-        mediaRecorder = new MediaRecorder(recordingStream, mimeType ? { mimeType } : undefined);
+        // 60fps는 프레임이 두 배라 기본 비트레이트로는 화질이 떨어진다.
+        const videoBitsPerSecond = captureQuality === "high" ? 10000000 : 6000000;
+        mediaRecorder = new MediaRecorder(recordingStream, mimeType ? { mimeType, videoBitsPerSecond } : { videoBitsPerSecond });
         const recorder = mediaRecorder;
         recorder.addEventListener("dataavailable", (event) => { if (event.data && event.data.size) recordingChunks.push(event.data); });
         recorder.addEventListener("stop", () => {
@@ -8176,7 +8205,7 @@ function applyBannerToDom(config) {
         };
         if (captureComposeRaf) cancelAnimationFrame(captureComposeRaf);
         draw();
-        return canvas.captureStream(30);
+        return canvas.captureStream(60);
       }
       function drawRecordingTimecode(ctx, width, height) {
         const elapsed = Math.max(0, Date.now() - recordingStartedAt);
