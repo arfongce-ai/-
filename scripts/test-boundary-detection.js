@@ -161,5 +161,31 @@ function check(cond, msg) { console.log((cond ? "OK  " : "FAIL ") + msg); if (!c
   check(onset >= 9.4 && onset <= 10.15, `초반 박수를 무시하고 준비자세 직후 아래막기 시작 검출(${onset.toFixed(2)}초)`);
 }
 
+// 진단 로그(2026-12-20 태극8): 후반 큰 정점이 bigLevel을 끌어올려 앞 구간 정점이
+// 기준에 못 닿는 상황을 합성해, 그 사실이 diagnostics에 남는지 확인한다.
+// 탐지 결과(start/end) 자체는 진단 추가 전과 같아야 한다.
+{
+  const samples = [];
+  for (let t = 0; t <= 40; t += 0.25) {
+    let motion = 0.02;
+    if (t >= 6 && t < 6.5) motion = 0.30;       // 첫 동작(작은 정점)
+    else if (t >= 6.5 && t < 30) motion = 0.35; // 본동작
+    else if (t >= 30 && t < 30.5) motion = 2.0; // 후반 점프·합성급 큰 정점
+    else if (t >= 30.5) motion = 0.30;
+    samples.push({ time: Number(t.toFixed(2)), motion, valid: true });
+  }
+  const ar = fns.detectActiveMotionRange(40, samples);
+  const d = ar.diagnostics;
+  check(Boolean(d), "진단 로그: activeRange.diagnostics 존재");
+  check(d && d.globalPeakTime >= 29.5, `진단 로그: 전역 정점 위치 기록(${d && d.globalPeakTime}초)`);
+  check(d && d.earlyWindowPeakRatioToPeak < 0.45, `진단 로그: 앞 구간 정점 비율(${d && d.earlyWindowPeakRatioToPeak})이 bigLevel(0.45) 미만으로 기록`);
+  check(d && d.peakOnset && typeof d.peakOnset.adopted === "boolean" && Boolean(d.peakOnset.reason), "진단 로그: 정점 onset 채택 여부·사유 기록");
+  check(d && Array.isArray(d.smoothedMotion) && d.smoothedMotion.length === samples.length, "진단 로그: 평활 모션 곡선 전체 기록");
+  check(d && Math.abs(d.finalStart - ar.start) < 0.001 && Math.abs(d.finalEnd - ar.end) < 0.001, "진단 로그: finalStart/finalEnd가 실제 결과와 일치");
+}
+// 시작 앵커 게이트 진단이 detectMotionBoundaries에 배선돼 있는지(정적 확인).
+check(html.includes("[poomsae-start-diagnostics]"), "진단 로그: 콘솔 출력 배선");
+check(html.includes("junbiRejectReason") && html.includes("junbiRawMatch"), "진단 로그: 게이트에서 버려진 준비자세 매칭 기록 배선");
+
 console.log(fail ? `\n실패 ${fail}건` : "\n경계 탐지·동작 배분 회귀 테스트 통과");
 process.exit(fail ? 1 : 0);
