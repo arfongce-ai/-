@@ -13194,9 +13194,8 @@ function applyBannerToDom(config) {
           return { time: f.time, score: scoredPose.score, detail: scoredPose.detail };
         });
         // 영상 초반에 차렷·박수·옷 정리 자세가 잠깐 준비서기와 닮아도 즉시 확정하지 않는다.
-        // 임계값을 통과한 프레임들을 지속 구간으로 묶고, 가장 오래 유지된 구간을 선택한다.
-        // 실제 태극 6장 검증본에서는 짧은 초기 오인 구간(0~2초)보다 실제 준비자세(6~10초)가
-        // 더 오래 유지되므로 이 기준이 사람의 판정과 일치한다. 1프레임 결측은 기존처럼 허용한다.
+        // 임계값을 통과한 프레임들을 지속 구간으로 묶고, 충분히 유지된 구간 중 가장 이른
+        // 구간을 선택한다(아래 태극8 수정 주석 참고). 1프레임 결측은 기존처럼 허용한다.
         const deltas = [];
         for (let i = 1; i < scored.length; i += 1) {
           const delta = scored[i].time - scored[i - 1].time;
@@ -13223,22 +13222,48 @@ function applyBannerToDom(config) {
           run.passCount >= JUNBI_SUSTAIN_MIN_PASS
           && run.last.time - run.first.time >= typicalStep * (JUNBI_SUSTAIN_MIN_PASS - 1) - 0.01
         );
-        candidates.sort((a, b) =>
-          b.passCount - a.passCount
-          || (b.last.time - b.first.time) - (a.last.time - a.first.time)
-          || (b.scoreSum / b.passCount) - (a.scoreSum / a.passCount)
-          || a.first.time - b.first.time
-        );
-        // 진단 로그 전용(2026-12-20 태극8): 임계값을 넘은 구간 전부와 점수 곡선을 남겨
-        // '진짜 준비가 조각났는지 / 뒤쪽 유사 자세가 이겼는지'를 사후에 확정할 수 있게 한다.
-        // 선택 로직(가장 오래 유지된 구간)은 바꾸지 않는다.
+        // 태극8 수정(2026-12-20): '가장 오래 유지된 구간'만 고르면, 진짜 준비자세 뒤
+        // 동작 중 우연히 오래 유지된 유사 자세가 준비자세를 이겨 시작 전체가 뒤로 밀린다
+        // (태극8 검수: 준비 5.8초인데 앱 준비 시작 13.2초). 준비자세는 본동작보다 먼저
+        // 나오므로, 충분히 유지된 구간 중에서는 가장 이른 구간을 우선한다.
+        // 단, 영상 초반 짧은 오인(태극6장 0~2초 사례, 약 1.25초 유지)은 '충분히 유지'로
+        // 보지 않는다: 지속 1.8초 이상이거나, 가장 긴 구간의 절반 이상 유지된 경우만 강하다.
+        // 점수가 잠깐 떨어져 조각난 준비자세는 2.5초 이내 간격이면 한 구간으로 묶어 본다.
+        const episodes = [];
+        for (const run of candidates.slice().sort((a, b) => a.first.time - b.first.time)) {
+          const prev = episodes[episodes.length - 1];
+          if (prev && run.first.time - prev.last.time <= 2.5) {
+            prev.last = run.last;
+            prev.passCount += run.passCount;
+            prev.scoreSum += run.scoreSum;
+            prev.runs.push(run);
+          } else {
+            episodes.push({ first: run.first, last: run.last, firstIndex: run.firstIndex, passCount: run.passCount, scoreSum: run.scoreSum, runs: [run] });
+          }
+        }
+        const maxEpisodePass = episodes.reduce((max, ep) => Math.max(max, ep.passCount), 0);
+        const isStrongEpisode = (ep) => (ep.last.time - ep.first.time) >= 1.8
+          || (ep.passCount >= 6 && ep.passCount >= maxEpisodePass * 0.5);
+        const strongEpisodes = episodes.filter(isStrongEpisode);
+        const selectedEpisode = strongEpisodes.length
+          ? strongEpisodes[0]
+          : episodes.slice().sort((a, b) =>
+            b.passCount - a.passCount
+            || (b.last.time - b.first.time) - (a.last.time - a.first.time)
+            || (b.scoreSum / b.passCount) - (a.scoreSum / a.passCount)
+            || a.first.time - b.first.time
+          )[0] || null;
+        const selectionReason = !selectedEpisode ? "no_candidate"
+          : strongEpisodes.length ? "earliest_strong_episode" : "longest_episode_fallback";
+        // 진단 로그(2026-12-20 태극8): 임계값을 넘은 구간 전부와 점수 곡선, 선택 사유를 남긴다.
         const diagRound = (v) => (Number.isFinite(v) ? Number(v.toFixed(4)) : null);
         let best = scored[0];
         for (const s of scored) if (s.score > best.score) best = s;
         const isEligibleRun = (run) => run.passCount >= JUNBI_SUSTAIN_MIN_PASS
           && run.last.time - run.first.time >= typicalStep * (JUNBI_SUSTAIN_MIN_PASS - 1) - 0.01;
-        const buildDiagnostics = (selectedRun) => ({
-          reason: selectedRun ? "matched" : "no_sustained_run",
+        const buildDiagnostics = (episode) => ({
+          reason: episode ? "matched" : "no_sustained_run",
+          selectionReason,
           searchEndTime: diagRound(searchEndTime),
           threshold,
           frameCount: seq.length,
@@ -13254,21 +13279,22 @@ function applyBannerToDom(config) {
             duration: diagRound(run.last.time - run.first.time),
             avgScore: Number((run.scoreSum / run.passCount).toFixed(3)),
             eligible: isEligibleRun(run),
-            selected: run === selectedRun,
+            selected: Boolean(episode && episode.runs.includes(run)),
             firstDetail: run.first.detail || null
           })),
           scores: scored.map((item) => ({ time: diagRound(item.time), score: item.score }))
         });
-        if (candidates.length) {
-          const bestRun = candidates[0];
+        if (selectedEpisode) {
           return {
-            time: bestRun.first.time,
-            endTime: bestRun.last.time,
-            score: Number((bestRun.scoreSum / bestRun.passCount).toFixed(3)),
-            matchedAt: bestRun.firstIndex,
-            passCount: bestRun.passCount,
-            duration: Number((bestRun.last.time - bestRun.first.time).toFixed(3)),
-            diagnostics: buildDiagnostics(bestRun)
+            time: selectedEpisode.first.time,
+            endTime: selectedEpisode.last.time,
+            score: Number((selectedEpisode.scoreSum / selectedEpisode.passCount).toFixed(3)),
+            matchedAt: selectedEpisode.firstIndex,
+            passCount: selectedEpisode.passCount,
+            duration: Number((selectedEpisode.last.time - selectedEpisode.first.time).toFixed(3)),
+            strong: isStrongEpisode(selectedEpisode),
+            selectionReason,
+            diagnostics: buildDiagnostics(selectedEpisode)
           };
         }
         // 임계값을 충분히 넘는 구간을 못 찾았으면 참고용으로 최고점만 반환(시작점은 null → 호출부가 안전 폴백).
@@ -14126,16 +14152,23 @@ function applyBannerToDom(config) {
           // 다시 온셋을 찾되, 경계가 마지막 준비자세보다 앞으로 가지 못하게 제한한다.
           const anchoredStart = clamp(Math.max(trustedJunbiMatch.time + 0.6, trustedJunbiMatch.endTime - 0.55), 0, activeRange.end);
           const anchoredCandidate = detectActionOnset(motionSamples, { start: anchoredStart, end: activeRange.end }, duration);
-          const anchoredOnset = Math.max(trustedJunbiMatch.endTime, anchoredCandidate);
-          const anchoredAdopted = Number.isFinite(anchoredOnset) && anchoredOnset <= trustedJunbiMatch.endTime + 3.2;
+          const rawAnchoredOnset = Math.max(trustedJunbiMatch.endTime, anchoredCandidate);
+          // 태극8 수정(2026-12-20): 준비자세를 신뢰했는데 onset 후보가 준비 종료+3.2초를
+          // 넘는다고 앵커 전체를 버리면, 늦은 coarse onset이 그대로 남아 시작이 밀린다.
+          // 버리지 않고 준비 종료~+3.2초 창 안으로 클램프해 쓴다.
+          const anchoredOnset = Number.isFinite(rawAnchoredOnset)
+            ? clamp(rawAnchoredOnset, trustedJunbiMatch.endTime, trustedJunbiMatch.endTime + 3.2)
+            : trustedJunbiMatch.endTime;
+          const anchoredAdopted = true;
           startAnchorDiag.anchored = {
             anchoredStart: diagRound(anchoredStart),
             anchoredCandidate: diagRound(anchoredCandidate),
+            rawAnchoredOnset: diagRound(rawAnchoredOnset),
             anchoredOnset: diagRound(anchoredOnset),
             adoptLimit: diagRound(trustedJunbiMatch.endTime + 3.2),
             adopted: anchoredAdopted,
-            rejectReason: anchoredAdopted ? null
-              : (!Number.isFinite(anchoredOnset) ? "anchored_onset_not_finite" : "anchored_onset_after_limit")
+            rejectReason: null,
+            clampReason: anchoredOnset !== rawAnchoredOnset ? "clamped_to_prep_window" : null
           };
           if (anchoredAdopted) {
             activeRange.start = clamp(anchoredOnset, trustedJunbiMatch.time, activeRange.end);

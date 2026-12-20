@@ -192,5 +192,40 @@ function makeLandmarks(overrides = {}) {
   check(result.time >= 5.9 && result.time <= 6.25, "진단 로그 추가 후에도 선택 결과 불변");
 }
 
+// 12) 태극8 회귀(2026-12-20): 진짜 준비자세(5.75~9.25초)보다 뒤쪽 동작 중 유사 자세
+//     (13~17.5초)가 더 오래 유지돼도, 충분히 유지된 가장 이른 구간(진짜 준비)을 골라야 한다.
+//     기존 '가장 오래 유지된 구간' 기준에서는 뒤쪽 구간이 이겨 준비 시작이 13.2초로 밀렸다.
+{
+  const bad = { 15: { x: 0.25, y: 0.38 }, 16: { x: 0.75, y: 0.62 } };
+  const frames = [];
+  for (let i = 0; i <= 80; i += 1) {
+    const time = Number((i * 0.25).toFixed(2));
+    const trueJunbi = time >= 5.75 && time <= 9.25;
+    const lateSimilar = time >= 13 && time <= 17.5;
+    frames.push({ time, landmarks: makeLandmarks(trueJunbi || lateSimilar ? {} : bad) });
+  }
+  const result = fns.findJunbiPoseStart(frames, 21.8);
+  check(result.time >= 5.6 && result.time <= 6.0, `태극8: 뒤쪽 긴 유사 자세를 버리고 진짜 준비 시작(${result.time}초) 선택`);
+  check(result.endTime >= 9.0 && result.endTime <= 9.5, `태극8: 진짜 준비 종료(${result.endTime}초) 확인`);
+  check(result.selectionReason === "earliest_strong_episode", `태극8: 선택 사유 기록(${result.selectionReason})`);
+}
+
+// 13) 태극8 회귀: 진짜 준비자세 점수가 중간에 1초 넘게 떨어져 조각나도, 2.5초 이내
+//     간격이면 한 구간으로 묶어 뒤쪽 긴 유사 자세보다 먼저 골라야 한다.
+{
+  const bad = { 15: { x: 0.25, y: 0.38 }, 16: { x: 0.75, y: 0.62 } };
+  const frames = [];
+  for (let i = 0; i <= 80; i += 1) {
+    const time = Number((i * 0.25).toFixed(2));
+    const fragA = time >= 5.75 && time <= 7.0;
+    const fragB = time >= 8.5 && time <= 9.25;
+    const lateSimilar = time >= 13 && time <= 17.5;
+    frames.push({ time, landmarks: makeLandmarks(fragA || fragB || lateSimilar ? {} : bad) });
+  }
+  const result = fns.findJunbiPoseStart(frames, 21.8);
+  check(result.time >= 5.6 && result.time <= 6.0, `태극8 조각난 준비: 첫 조각 시작(${result.time}초) 선택`);
+  check(result.endTime >= 9.0 && result.endTime <= 9.5, `태극8 조각난 준비: 묶인 구간 종료(${result.endTime}초) 확인`);
+}
+
 console.log(fail ? `\n실패 ${fail}건` : "\n준비자세 포즈 매칭 회귀 테스트 통과");
 process.exit(fail ? 1 : 0);
