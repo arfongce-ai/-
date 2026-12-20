@@ -31,7 +31,8 @@
     "test:team-capture": "node scripts/test-team-capture.js",
     "prepare:calibration": "node scripts/prepare-calibration-review.js",
     "import:calibration": "node scripts/import-calibration-review.js",
-    "train:action-model": "node scripts/train-action-model.js"
+    "train:action-model": "node scripts/train-action-model.js",
+    "test:easy-trust": "node scripts/test-easy-trust-data.js"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
