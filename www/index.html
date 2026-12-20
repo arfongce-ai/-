@@ -12957,16 +12957,21 @@ function applyBannerToDom(config) {
         return early[bestIdx].time;
       }
       function detectActiveMotionRange(duration, motionSamples) {
+        // 진단 로그 전용(2026-12-20 태극8 시작 앵커 원인 확정용): 아래 diagnostics는
+        // 기록만 하고 탐지 결과(start/end)에는 어떤 영향도 주지 않는다.
+        const diagRound = (v) => (Number.isFinite(v) ? Number(v.toFixed(4)) : null);
         const valid = motionSamples.filter((sample) => sample.valid !== false && Number.isFinite(sample.motion));
-        if (valid.length < 4) return { start: 0, end: duration };
+        if (valid.length < 4) return { start: 0, end: duration, diagnostics: { reason: "too_few_valid_samples", sampleCount: motionSamples.length, validCount: valid.length, duration: diagRound(duration) } };
         const motions = valid.map((sample) => sample.motion);
         const low = Math.min(...motions);
         const high = Math.max(...motions);
         const threshold = low + (high - low) * 0.12;
         const active = valid.filter((sample) => sample.motion > threshold);
-        if (active.length < 2) return { start: 0, end: duration };
+        if (active.length < 2) return { start: 0, end: duration, diagnostics: { reason: "too_few_active_samples", sampleCount: motionSamples.length, validCount: valid.length, duration: diagRound(duration), motionLow: diagRound(low), motionHigh: diagRound(high), activeThreshold: diagRound(threshold), activeCount: active.length } };
         let start = clamp(active[0].time - 0.18, 0, duration);
         const end = clamp(active[active.length - 1].time + 0.18, 0, duration);
+        const initialStart = start;
+        const initialEnd = end;
         // 개선 A: '정점 기반' onset — 준비자세를 제외하고 첫 동작 시작점을 찾는다.
         // 원리: 영상에서 '큰 동작 정점'(최대의 45%↑) 중 첫 번째를 찾고, 그 직전의 최저점
         // (준비 완성 정지)을 onset으로 잡는다. 임계 '초'가 아니라 동작 정점이 기준이라
@@ -12980,6 +12985,15 @@ function applyBannerToDom(config) {
         const peakM = Math.max(...sm.map((s) => s.motion));
         const bigLevel = peakM * 0.45;
         const limitTime = start + (end - start) * 0.45; // 앞 45% 안에서만 첫 정점 탐색
+        // 진단: 전역 정점이 어디서 나왔는지(후반 합성·점프 구간이 기준을 끌어올렸는지)와
+        // 앞 구간 정점이 bigLevel에 닿았는지를 남긴다.
+        let globalPeakIdx = 0;
+        for (let i = 1; i < sm.length; i += 1) if (sm[i].motion > sm[globalPeakIdx].motion) globalPeakIdx = i;
+        let earlyPeakIdx = -1;
+        for (let i = 0; i < sm.length; i += 1) {
+          if (sm[i].time > limitTime) break;
+          if (earlyPeakIdx < 0 || sm[i].motion > sm[earlyPeakIdx].motion) earlyPeakIdx = i;
+        }
         let firstBig = -1;
         for (let i = 1; i < sm.length - 1; i += 1) {
           if (sm[i].time > limitTime) break;
@@ -12988,18 +13002,32 @@ function applyBannerToDom(config) {
         if (firstBig < 0) {
           for (let i = 0; i < sm.length; i += 1) { if (sm[i].time > limitTime) break; if (sm[i].motion >= bigLevel) { firstBig = i; break; } }
         }
+        let peakOnsetDiag = { adopted: false, reason: firstBig > 0 ? null : "no_big_peak_in_early_window" };
         if (firstBig > 0) {
           // 첫 큰 정점 직전 30표본 내 최저점(준비 완성)을 onset으로.
           let lo = firstBig;
           for (let j = firstBig; j >= Math.max(0, firstBig - 30); j -= 1) if (sm[j].motion < sm[lo].motion) lo = j;
           const onset = clamp(sm[lo].time - 0.06, 0, duration);
-          if (onset > start && onset < start + (end - start) * 0.45) start = onset;
+          const adopted = onset > start && onset < start + (end - start) * 0.45;
+          peakOnsetDiag = {
+            adopted,
+            reason: adopted ? "adopted" : "onset_outside_adopt_range",
+            firstBigTime: diagRound(sm[firstBig].time),
+            firstBigMotion: diagRound(sm[firstBig].motion),
+            firstBigRatioToPeak: peakM > 0 ? diagRound(sm[firstBig].motion / peakM) : null,
+            valleyTime: diagRound(sm[lo].time),
+            valleyMotion: diagRound(sm[lo].motion),
+            valleyLookbackSamples: firstBig - lo,
+            onsetCandidate: diagRound(onset)
+          };
+          if (adopted) start = onset;
         }
         // 개선 B: '정점 기반' 끝점 — 품새 본체(마지막 동작=18번 기합)까지만 분석하고
         // 그 뒤 '바로→준비복귀' 마무리 동작은 제외한다. (사용자 정의: 18번 정지가 품새의 끝)
         // 원리: 마지막 '큰 동작 정점'을 찾고, 그 직후 모션이 충분히 가라앉는(정지) 지점을 끝으로.
         // onset의 대칭. 끝부분 작은 복귀 움직임(마무리)은 큰 정점이 아니므로 자동 제외된다.
         let endVal = end;
+        let endPeakDiag = { adopted: false, reason: "no_big_peak_in_late_window" };
         let lastBig = -1;
         const endLimitTime = start + (end - start) * 0.55; // 뒤쪽 45% 구간에서 마지막 큰 정점 탐색
         for (let i = sm.length - 2; i >= 1; i -= 1) {
@@ -13017,10 +13045,52 @@ function applyBannerToDom(config) {
             // 그 정지에서 약간의 여유(맺음 유지)를 두고 끝점으로. 마무리 복귀는 이 뒤라 제외됨.
             const candidate = clamp(sm[settleIdx].time + 0.4, 0, duration);
             // 끝점이 너무 앞으로 당겨지지 않도록(최소 활성구간의 절반 이후) 가드.
-            if (candidate > start + (end - start) * 0.5 && candidate < end) endVal = candidate;
+            const adopted = candidate > start + (end - start) * 0.5 && candidate < end;
+            endPeakDiag = {
+              adopted,
+              reason: adopted ? "adopted" : "end_candidate_outside_adopt_range",
+              lastBigTime: diagRound(sm[lastBig].time),
+              lastBigMotion: diagRound(sm[lastBig].motion),
+              settleTime: diagRound(sm[settleIdx].time),
+              settleMotion: diagRound(sm[settleIdx].motion),
+              endCandidate: diagRound(candidate)
+            };
+            if (adopted) endVal = candidate;
           }
         }
-        return { start, end: endVal };
+        if (lastBig > 0 && endPeakDiag.reason === "no_big_peak_in_late_window") {
+          endPeakDiag = { adopted: false, reason: "no_settle_after_last_big_peak", lastBigTime: diagRound(sm[lastBig].time), lastBigMotion: diagRound(sm[lastBig].motion) };
+        }
+        return {
+          start,
+          end: endVal,
+          diagnostics: {
+            reason: "ok",
+            sampleCount: motionSamples.length,
+            validCount: valid.length,
+            duration: diagRound(duration),
+            avgSampleStep: valid.length > 1 ? diagRound((valid[valid.length - 1].time - valid[0].time) / (valid.length - 1)) : null,
+            motionLow: diagRound(low),
+            motionHigh: diagRound(high),
+            activeThreshold: diagRound(threshold),
+            activeCount: active.length,
+            initialStart: diagRound(initialStart),
+            initialEnd: diagRound(initialEnd),
+            smoothedPeakMotion: diagRound(peakM),
+            globalPeakTime: diagRound(sm[globalPeakIdx].time),
+            bigLevel: diagRound(bigLevel),
+            earlyWindowLimitTime: diagRound(limitTime),
+            earlyWindowPeakTime: earlyPeakIdx >= 0 ? diagRound(sm[earlyPeakIdx].time) : null,
+            earlyWindowPeakMotion: earlyPeakIdx >= 0 ? diagRound(sm[earlyPeakIdx].motion) : null,
+            earlyWindowPeakRatioToPeak: earlyPeakIdx >= 0 && peakM > 0 ? diagRound(sm[earlyPeakIdx].motion / peakM) : null,
+            peakOnset: peakOnsetDiag,
+            endPeak: endPeakDiag,
+            finalStart: diagRound(start),
+            finalEnd: diagRound(endVal),
+            // 원인 확정용 원곡선(평활 모션). 시간·수치만 담아 개인정보가 없다.
+            smoothedMotion: sm.map((sample) => ({ time: diagRound(sample.time), motion: diagRound(sample.motion) }))
+          }
+        };
       }
       // ── 준비자세(기본 준비서기) 포즈 매칭으로 품새 실제 시작점을 찾는다 ──
       // 배경(2026-07-22 사용자 확인): 박수는 두 대 이상의 폰 영상 싱크를 맞추기 위한
@@ -13118,8 +13188,11 @@ function applyBannerToDom(config) {
           .filter((f) => f.landmarks && Number.isFinite(f.time) && f.time <= searchEndTime)
           .slice()
           .sort((a, b) => a.time - b.time);
-        if (seq.length < JUNBI_SUSTAIN_WINDOW) return { time: null, bestScore: 0, bestTime: null };
-        const scored = seq.map((f) => ({ time: f.time, score: scoreJunbiPose(f.landmarks).score }));
+        if (seq.length < JUNBI_SUSTAIN_WINDOW) return { time: null, bestScore: 0, bestTime: null, diagnostics: { reason: "too_few_frames", frameCount: seq.length, searchEndTime, threshold } };
+        const scored = seq.map((f) => {
+          const scoredPose = scoreJunbiPose(f.landmarks);
+          return { time: f.time, score: scoredPose.score, detail: scoredPose.detail };
+        });
         // 영상 초반에 차렷·박수·옷 정리 자세가 잠깐 준비서기와 닮아도 즉시 확정하지 않는다.
         // 임계값을 통과한 프레임들을 지속 구간으로 묶고, 가장 오래 유지된 구간을 선택한다.
         // 실제 태극 6장 검증본에서는 짧은 초기 오인 구간(0~2초)보다 실제 준비자세(6~10초)가
@@ -13156,6 +13229,36 @@ function applyBannerToDom(config) {
           || (b.scoreSum / b.passCount) - (a.scoreSum / a.passCount)
           || a.first.time - b.first.time
         );
+        // 진단 로그 전용(2026-12-20 태극8): 임계값을 넘은 구간 전부와 점수 곡선을 남겨
+        // '진짜 준비가 조각났는지 / 뒤쪽 유사 자세가 이겼는지'를 사후에 확정할 수 있게 한다.
+        // 선택 로직(가장 오래 유지된 구간)은 바꾸지 않는다.
+        const diagRound = (v) => (Number.isFinite(v) ? Number(v.toFixed(4)) : null);
+        let best = scored[0];
+        for (const s of scored) if (s.score > best.score) best = s;
+        const isEligibleRun = (run) => run.passCount >= JUNBI_SUSTAIN_MIN_PASS
+          && run.last.time - run.first.time >= typicalStep * (JUNBI_SUSTAIN_MIN_PASS - 1) - 0.01;
+        const buildDiagnostics = (selectedRun) => ({
+          reason: selectedRun ? "matched" : "no_sustained_run",
+          searchEndTime: diagRound(searchEndTime),
+          threshold,
+          frameCount: seq.length,
+          typicalStep: diagRound(typicalStep),
+          allowedGap: diagRound(allowedGap),
+          bestScore: best.score,
+          bestTime: diagRound(best.time),
+          bestDetail: best.detail,
+          runs: runs.map((run) => ({
+            start: diagRound(run.first.time),
+            end: diagRound(run.last.time),
+            passCount: run.passCount,
+            duration: diagRound(run.last.time - run.first.time),
+            avgScore: Number((run.scoreSum / run.passCount).toFixed(3)),
+            eligible: isEligibleRun(run),
+            selected: run === selectedRun,
+            firstDetail: run.first.detail || null
+          })),
+          scores: scored.map((item) => ({ time: diagRound(item.time), score: item.score }))
+        });
         if (candidates.length) {
           const bestRun = candidates[0];
           return {
@@ -13164,13 +13267,12 @@ function applyBannerToDom(config) {
             score: Number((bestRun.scoreSum / bestRun.passCount).toFixed(3)),
             matchedAt: bestRun.firstIndex,
             passCount: bestRun.passCount,
-            duration: Number((bestRun.last.time - bestRun.first.time).toFixed(3))
+            duration: Number((bestRun.last.time - bestRun.first.time).toFixed(3)),
+            diagnostics: buildDiagnostics(bestRun)
           };
         }
         // 임계값을 충분히 넘는 구간을 못 찾았으면 참고용으로 최고점만 반환(시작점은 null → 호출부가 안전 폴백).
-        let best = scored[0];
-        for (const s of scored) if (s.score > best.score) best = s;
-        return { time: null, bestScore: best.score, bestTime: best.time };
+        return { time: null, bestScore: best.score, bestTime: best.time, diagnostics: buildDiagnostics(null) };
       }
       // 동작 경계 탐지: 움직임의 국소 최저점(valley)을 prominence(깊이)로 평가해
       // 길이가 들쭉날쭉한 동작도 실제 정지점에서 끊는다. 균등분할을 강제하지 않는다.
@@ -13980,17 +14082,62 @@ function applyBannerToDom(config) {
         // 유지된 준비자세 구간'을 선택하는 것은 findJunbiPoseStart에서 보장한다.
         const junbiSearchEnd = clamp(Math.max(12, duration * 0.38, activeRange.start + 6), 0, duration);
         const junbiMatch = findJunbiPoseStart(frames, junbiSearchEnd);
-        const trustedJunbiMatch = junbiMatch && Number.isFinite(junbiMatch.time) && junbiMatch.time <= coarseOnset + maxOnsetRefine
+        const junbiGateLimit = coarseOnset + maxOnsetRefine;
+        const trustedJunbiMatch = junbiMatch && Number.isFinite(junbiMatch.time) && junbiMatch.time <= junbiGateLimit
           ? junbiMatch
           : null;
         activeRange.junbiMatch = trustedJunbiMatch;
+        // 진단 로그 전용(2026-12-20 태극8): 신뢰 게이트에서 버려진 매칭까지 남긴다.
+        // 기존에는 trustedJunbiMatch만 남아 '매칭 자체가 없었는지, 게이트가 버렸는지'를
+        // 사후에 구분할 수 없었다. 판정 조건 자체는 바꾸지 않는다.
+        const diagRound = (v) => (Number.isFinite(v) ? Number(v.toFixed(4)) : null);
+        const startAnchorDiag = {
+          poomsaeKey: selectedPoomsaeKey || null,
+          duration: diagRound(duration),
+          scanCount,
+          motionSampleCount: motionSamples.length,
+          frameCount: frames.length,
+          coarseOnset: diagRound(coarseOnset),
+          onsetCandidate: diagRound(onsetCandidate),
+          maxOnsetRefine: diagRound(maxOnsetRefine),
+          onsetCandidateAccepted: onsetAccepted,
+          onsetCandidateRejectReason: onsetAccepted ? null
+            : (!Number.isFinite(onsetCandidate) ? "candidate_not_finite"
+              : onsetCandidate < coarseOnset - 0.1 ? "candidate_before_coarse_onset" : "candidate_after_refine_limit"),
+          junbiSearchEnd: diagRound(junbiSearchEnd),
+          junbiGateLimit: diagRound(junbiGateLimit),
+          junbiRawMatch: junbiMatch ? {
+            time: diagRound(junbiMatch.time),
+            endTime: diagRound(junbiMatch.endTime),
+            score: junbiMatch.score ?? null,
+            passCount: junbiMatch.passCount ?? null,
+            duration: junbiMatch.duration ?? null,
+            bestScore: junbiMatch.bestScore ?? null,
+            bestTime: diagRound(junbiMatch.bestTime),
+            diagnostics: junbiMatch.diagnostics || null
+          } : null,
+          junbiTrusted: Boolean(trustedJunbiMatch),
+          junbiRejectReason: trustedJunbiMatch ? null
+            : (!junbiMatch || !Number.isFinite(junbiMatch.time) ? "no_sustained_junbi_match" : "match_after_gate_limit"),
+          anchored: null
+        };
         if (trustedJunbiMatch && Number.isFinite(trustedJunbiMatch.time) && Number.isFinite(trustedJunbiMatch.endTime)) {
           // 첫 동작은 준비자세 이후의 움직임이어야 한다. 준비자세 마지막 일치 프레임 직전부터
           // 다시 온셋을 찾되, 경계가 마지막 준비자세보다 앞으로 가지 못하게 제한한다.
           const anchoredStart = clamp(Math.max(trustedJunbiMatch.time + 0.6, trustedJunbiMatch.endTime - 0.55), 0, activeRange.end);
           const anchoredCandidate = detectActionOnset(motionSamples, { start: anchoredStart, end: activeRange.end }, duration);
           const anchoredOnset = Math.max(trustedJunbiMatch.endTime, anchoredCandidate);
-          if (Number.isFinite(anchoredOnset) && anchoredOnset <= trustedJunbiMatch.endTime + 3.2) {
+          const anchoredAdopted = Number.isFinite(anchoredOnset) && anchoredOnset <= trustedJunbiMatch.endTime + 3.2;
+          startAnchorDiag.anchored = {
+            anchoredStart: diagRound(anchoredStart),
+            anchoredCandidate: diagRound(anchoredCandidate),
+            anchoredOnset: diagRound(anchoredOnset),
+            adoptLimit: diagRound(trustedJunbiMatch.endTime + 3.2),
+            adopted: anchoredAdopted,
+            rejectReason: anchoredAdopted ? null
+              : (!Number.isFinite(anchoredOnset) ? "anchored_onset_not_finite" : "anchored_onset_after_limit")
+          };
+          if (anchoredAdopted) {
             activeRange.start = clamp(anchoredOnset, trustedJunbiMatch.time, activeRange.end);
             activeRange.onsetMethod = "sustained_junbi_then_motion";
             activeRange.onsetDelta = Number((activeRange.start - coarseOnset).toFixed(3));
@@ -14002,6 +14149,7 @@ function applyBannerToDom(config) {
         // 해결: 준비자세 '종료점(onset)'을 찾아 0~onset 전체를 '준비' 1칸으로 고정하고,
         // 1번~마지막 동작은 onset 이후 활성구간만 (동작 수)로 N등분한다.
         const hasPrep = movements[0] && movements[0].isPrep;
+        let prepStartDiag = null;
         let boundaries;
         if (hasPrep) {
           // 준비 종료점(onset) = 활성구간 시작점. detectActiveMotionRange가 이미 앞쪽 정지/
@@ -14013,6 +14161,7 @@ function applyBannerToDom(config) {
           const prepStart = trustedJunbiMatch
             ? clamp(trustedJunbiMatch.time, 0, onset)
             : 0;
+          prepStartDiag = prepStart;
           // 천천히 하는 동작(태극6·7장, 천권)은 긴 저속 구간을 먼저 고정한 뒤 앞뒤를 나눈다(그 외 품새는 기존과 동일).
           const moveBoundaries = refineSegmentBoundariesWithTempo(duration, movements.slice(1), motionSamples, sensitivity, onset, activeRange.end);
           boundaries = [prepStart, ...moveBoundaries];
@@ -14034,6 +14183,18 @@ function applyBannerToDom(config) {
         // 구간 k → 동작 k 직접 매핑(재배분으로 묶지 않음).
         const allocation = [];
         for (let k = 0; k < count; k += 1) allocation.push({ indices: [k], allocConfidence: 1 });
+        // 진단 로그 전용: 시작 앵커 체인 전체를 한 객체로 남기고 콘솔에도 한 줄로 찍는다.
+        // 파일명·영상은 포함하지 않는다(시간·점수·채택 사유만).
+        startAnchorDiag.finalStart = diagRound(activeRange.start);
+        startAnchorDiag.finalEnd = diagRound(activeRange.end);
+        startAnchorDiag.onsetMethod = activeRange.onsetMethod || null;
+        startAnchorDiag.onsetDelta = activeRange.onsetDelta ?? null;
+        startAnchorDiag.prepStart = diagRound(prepStartDiag);
+        startAnchorDiag.boundariesBeforeBias = boundariesBeforeBias.map(diagRound);
+        startAnchorDiag.boundaries = boundaries.map(diagRound);
+        startAnchorDiag.biasAppliedCount = biasAppliedCount;
+        activeRange.diagnostics = { ...(activeRange.diagnostics || {}), startAnchor: startAnchorDiag };
+        console.info("[poomsae-start-diagnostics]", JSON.stringify(activeRange.diagnostics));
         return {
           boundaries,
           allocation,

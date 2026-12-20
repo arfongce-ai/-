@@ -170,5 +170,27 @@ function makeLandmarks(overrides = {}) {
   check(result.passCount >= 16, `실제 준비자세 지속 표본 수(${result.passCount}) 확보`);
 }
 
+// 11) 진단 로그(2026-12-20 태극8): 선택 결과는 그대로 두고, 임계값 구간 전체와
+//     점수 곡선이 diagnostics에 남아야 원인(조각남 vs 뒤쪽 오인)을 확정할 수 있다.
+{
+  const bad = { 15: { x: 0.25, y: 0.38 }, 16: { x: 0.75, y: 0.62 } };
+  const frames = [];
+  for (let i = 0; i <= 50; i += 1) {
+    const time = Number((i * 0.25).toFixed(2));
+    const shortFalseMatch = time >= 0.25 && time <= 1.5;
+    const trueJunbi = time >= 6 && time <= 10;
+    frames.push({ time, landmarks: makeLandmarks(shortFalseMatch || trueJunbi ? {} : bad) });
+  }
+  const result = fns.findJunbiPoseStart(frames, 12.5);
+  const d = result.diagnostics;
+  check(Boolean(d), "진단 로그: diagnostics 존재");
+  check(d && d.runs.length === 2, `진단 로그: 임계값 구간 2개 기록(${d && d.runs.length})`);
+  check(d && d.runs[0].selected === false && d.runs[1].selected === true, "진단 로그: 선택 구간 표시(뒤쪽 긴 구간)");
+  check(d && d.runs[0].eligible === true, "진단 로그: 짧은 초기 구간도 eligible로 기록(버려진 이유 확인 가능)");
+  check(d && d.scores.length === frames.length, `진단 로그: 점수 곡선 전체 기록(${d && d.scores.length}/${frames.length})`);
+  check(d && d.bestScore >= 0.8 && d.bestDetail && Number.isFinite(d.bestDetail.gapScore), "진단 로그: 최고점과 항목별 점수(gapScore 등) 기록");
+  check(result.time >= 5.9 && result.time <= 6.25, "진단 로그 추가 후에도 선택 결과 불변");
+}
+
 console.log(fail ? `\n실패 ${fail}건` : "\n준비자세 포즈 매칭 회귀 테스트 통과");
 process.exit(fail ? 1 : 0);
