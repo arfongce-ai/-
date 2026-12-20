@@ -4080,7 +4080,6 @@
         <h2 id="segmentTitle" style="display:none"></h2>
         <p id="segmentDescription" style="display:none"></p>
         <p id="dataCoverageNote" class="movement-estimate-note" style="display:none"></p>
-        <p id="referenceCoverageNote" class="movement-estimate-note" role="note"></p>
         <div id="manualEditBar" style="display:none;margin:10px 0 12px;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;background:#fff7ed;border:1px solid #fdba74;border-radius:10px">
           <button type="button" id="manualEditToggle" class="primary" style="font-size:14px;font-weight:700">✏️ 동작 나누기 고치기(구간 보정)</button>
           <span id="manualEditHint" class="small" style="color:var(--muted)">원본 영상은 바뀌지 않아요. 시작점이나 동작의 시작·끝이 다르면 각 카드의 시작 시각(초)을 고쳐 넣거나, 합치기·나누기를 눌러 주세요.</span>
@@ -4413,12 +4412,6 @@
         const video = VIDEO_REFERENCE_KEYS.has(poomsaeKey);
         return { textbook, video, level: textbook && video ? "both" : textbook ? "textbook_only" : "none" };
       }
-      function referenceCoverageText(poomsaeKey, poomsaeName) {
-        const coverage = referenceCoverageFor(poomsaeKey);
-        if (coverage.level === "both") return `기준 비교 있음: ${poomsaeName}은(는) 교본 참고 자세와 영상 동작 흐름을 함께 비교해요.`;
-        if (coverage.level === "textbook_only") return `기준 비교 일부만 있어요: ${poomsaeName}은(는) 교본 참고 자세만 비교하고, 영상 동작 흐름 비교는 아직 없어요. 점수는 참고로 보고 선생님 확인을 함께 받아요.`;
-        return `기준 비교 없음: ${poomsaeName}은(는) 아직 교본 참고 자세·영상 동작 흐름과 비교하지 않아요. 동작 나누기, 끝에서 딱 멈추기(맺음), 잘 안 보여서 점수 안 매김(판정 보류)처럼 보이는 것만으로 점수를 매기니 선생님 확인이 꼭 필요해요.`;
-      }
       // 정확도 검증 지표: 이 기기에만 숫자만 쌓는다(영상·이름·파일명 없음, 자동학습으로 점수 변경 없음).
       const ACCURACY_METRIC_LOG_KEY = "poomsae_accuracy_metric_log_v1";
       const ACCURACY_METRIC_LOG_MAX = 200;
@@ -4471,7 +4464,7 @@
         if (!el) return;
         const summary = accuracyMetricSummary();
         el.textContent = summary.count
-          ? `이 기기 기록 ${summary.count}건 · 평균 감지율 ${Math.round(summary.average_detection_rate * 100)}% · 평균 신뢰도 ${Math.round(summary.average_analysis_confidence * 100)}% · 판정 보류 비율 ${Math.round(summary.average_hold_rate * 100)}% · 기준 비교 없는 품새 ${summary.no_reference_count}건`
+          ? `이 기기 기록 ${summary.count}건 · 평균 감지율 ${Math.round(summary.average_detection_rate * 100)}% · 평균 신뢰도 ${Math.round(summary.average_analysis_confidence * 100)}% · 판정 보류 비율 ${Math.round(summary.average_hold_rate * 100)}%`
           : "아직 이 기기에 정확도 기록이 없어요. 점수를 보면 품새·감지율·판정 보류 수 같은 숫자만 이 기기에 쌓여요.";
       }
       // 예전 버전이 대기열에 남긴 기록에서도 파일명(학생 이름·나이가 들어갈 수 있음)을 빼고 보낸다.
@@ -10268,8 +10261,6 @@ function applyBannerToDom(config) {
         const officialCount = OFFICIAL_MOVE_COUNT[selectedPoomsaeKey] || poomsae.count || movements.length;
         segmentTitle.textContent = `${poomsae.name} · 공식 ${officialCount}개 동작을 하나씩 확인`;
         segmentDescription.textContent = `첫 카드는 준비자세예요. 첫 동작 시작점부터 마지막 동작까지 영상과 카드가 맞는지 확인하고, 다르면 ‘동작 구간 바로잡기’를 눌러 주세요.`;
-        const referenceNote = document.getElementById("referenceCoverageNote");
-        if (referenceNote) referenceNote.textContent = referenceCoverageText(selectedPoomsaeKey, poomsae.name);
         // [v3.60] 확인된 동작명 수(이미지 전사 자료 기준) vs 공식 동작 수 — 데이터 보완 상태를 정직하게 안내.
         if (dataCoverageNote) {
           const confirmedCount = coreMovementNames(selectedPoomsaeKey).length;

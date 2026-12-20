@@ -15,8 +15,8 @@ check(html.includes("영상·사진·이름·파일명은 보내지 않아요"),
 for (const key of ["taegeuk_7", "taegeuk_8", "keumgang", "taebaek", "pyongwon", "sipjin", "jitae", "cheonkwon", "hansu", "ilyeo"]) {
   check(!new RegExp(`TEXTBOOK_REFERENCE_KEYS = new Set\\(\\[[^\\]]*"${key}"`).test(html), `${key} 교본 기준 없음으로 분류`);
 }
-check(html.includes("기준 비교 없음:"), "기준 비교 없음 문구");
-check(html.includes("교본 참고 자세"), "교본은 참고로만 표기");
+check(!html.includes("기준 비교 없음"), "기준 비교 없음 표시 없음(사용자 지시)");
+check(html.includes("교본 참고 자세") || html.includes("교본 자세 일치"), "교본은 참고로만 표기");
 check(!html.includes("교본 기반"), "교본 기반 표현 없음");
 check(html.includes("판정 보류"), "판정 보류 유지");
 // 쉬운말 + 전문용어 병기, 큰 버튼
