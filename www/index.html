@@ -967,7 +967,11 @@
       .scene-praise { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--brand-soft); font-weight: 700; }
       .privacy-fold > summary { color: var(--text); }
       .privacy-body p { margin: 0 0 8px; line-height: 1.55; }
-      .privacy-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 800; cursor: pointer; }
+      .privacy-toggle { display: flex; align-items: center; gap: 8px; min-height: 52px; font-weight: 800; cursor: pointer; font-size: 16px; }
+      .capture-chip, .capture-mode { min-height: 48px; font-size: 15px; }
+      #manualEditBar button { min-height: 44px; font-size: 14px; }
+      #teacherFold button { width: 100%; min-height: 52px; font-size: 16px; font-weight: 800; }
+      .advanced-fold > summary, .program-guide > summary { min-height: 48px; display: flex; align-items: center; font-size: 16px; }
       .privacy-toggle input { width: 20px; height: 20px; margin: 0; }
       .privacy-body button { width: 100%; min-height: 44px; margin: 4px 0 8px; }
       .repeat-options label {
@@ -3690,7 +3694,7 @@
       <button type="button" data-jump="setup" class="active icon-action" aria-label="시작 설정으로 이동" title="시작"><span class="ui-icon" aria-hidden="true">⌂</span><span class="button-label">시작</span></button>
       <button type="button" data-jump="video" class="icon-action" aria-label="영상 화면으로 이동" title="영상"><span class="ui-icon" aria-hidden="true">▣</span><span class="button-label">영상</span></button>
       <button type="button" data-jump="segments" class="icon-action" aria-label="동작 카드로 이동" title="동작"><span class="ui-icon" aria-hidden="true">☷</span><span class="button-label">동작</span></button>
-      <button type="button" data-jump="result" class="icon-action" aria-label="리포트로 이동" title="리포트"><span class="ui-icon" aria-hidden="true">▤</span><span class="button-label">리포트</span></button>
+      <button type="button" data-jump="result" class="icon-action" aria-label="리포트로 이동" title="리포트"><span class="ui-icon" aria-hidden="true">▤</span><span class="button-label">결과지</span></button>
     </nav>
 
     <main class="wrap">
@@ -3707,8 +3711,8 @@
             <div class="capture-topbar">
               <button type="button" id="captureBackBtn" class="capture-menu-btn">← 메뉴</button>
               <div class="capture-mode-group" aria-label="촬영 화질">
-                <button type="button" class="capture-mode active" id="captureQualityStandard">표준</button>
-                <button type="button" class="capture-mode" id="captureQualityHigh">고화질</button>
+                <button type="button" class="capture-mode active" id="captureQualityStandard">보통 화질</button>
+                <button type="button" class="capture-mode" id="captureQualityHigh">선명한 화질(고화질)</button>
               </div>
           </div>
           <div class="capture-stage">
@@ -3717,13 +3721,13 @@
               <canvas id="captureCanvas" class="capture-canvas"></canvas>
             </div>
           <div class="capture-overlay-toggles" aria-label="촬영 보조 표시">
-            <button type="button" id="captureSkeletonToggle" class="capture-chip">스켈레톤 OFF</button>
-            <button type="button" id="captureTrajectoryToggle" class="capture-chip">궤적 OFF</button>
+            <button type="button" id="captureSkeletonToggle" class="capture-chip">몸뼈 그림(스켈레톤) 끄기</button>
+            <button type="button" id="captureTrajectoryToggle" class="capture-chip">움직임 길(궤적) 끄기</button>
           </div>
-          <div class="capture-pose-mode" aria-label="스켈레톤 인식 인원">
-            <button type="button" id="captureSinglePose" class="capture-chip active">개인전 · 1명</button>
-            <button type="button" id="capturePairPose" class="capture-chip">복식전 · 2명</button>
-            <button type="button" id="captureMultiPose" class="capture-chip">단체전 · 3명</button>
+          <div class="capture-pose-mode" aria-label="몸뼈 그림(스켈레톤) 인식 인원">
+            <button type="button" id="captureSinglePose" class="capture-chip active">혼자 · 1명(개인전)</button>
+            <button type="button" id="capturePairPose" class="capture-chip">둘이 · 2명(복식전)</button>
+            <button type="button" id="captureMultiPose" class="capture-chip">여럿이 · 3명(단체전)</button>
           </div>
           <div id="captureTeamStatus" class="capture-team-status" role="status" aria-live="polite" hidden>0/3명 · 세 명을 화면에 맞추세요</div>
           <div class="capture-status" id="captureStatus">
@@ -3736,7 +3740,7 @@
           </div>
           </div>
           <div class="capture-controls">
-            <button type="button" id="startRecordBtn" class="capture-record-btn" aria-label="녹화">녹화</button>
+            <button type="button" id="startRecordBtn" class="capture-record-btn" aria-label="영상 찍기(녹화)">영상 찍기(녹화)</button>
             <p class="capture-helper">표준 화질 · 세로 화면은 3:4, 가로 화면은 4:3 비율로 저장됩니다. 녹화는 최대 2분까지 가능하며, 종료하면 바로 폰에 저장을 시도합니다.</p>
             <div id="captureSaveHud" class="capture-save-hud" role="status" aria-live="polite"></div>
             <div id="recordingsList" class="recordings-list"></div>
@@ -3832,9 +3836,9 @@
             <h3 class="wizard-steptitle">품새를 골라요</h3>
             <div class="field-label mobile-secondary-label">품새 선택 <span>내 급수를 먼저 눌러요</span></div>
             <div class="poomsae-tabs" role="tablist" aria-label="품새 구분">
-              <button type="button" class="poomsae-tab active" data-group="yugeup">유급자</button>
-              <button type="button" class="poomsae-tab" data-group="yupum">유품자</button>
-              <button type="button" class="poomsae-tab" data-group="yudan">유단자</button>
+              <button type="button" class="poomsae-tab active" data-group="yugeup">색띠(유급자)</button>
+              <button type="button" class="poomsae-tab" data-group="yupum">품띠(유품자)</button>
+              <button type="button" class="poomsae-tab" data-group="yudan">검은띠(유단자)</button>
             </div>
             <div class="control-grid" style="margin-top:8px;">
               <select id="poomsaeSelect" aria-label="품새 선택">
@@ -3934,11 +3938,20 @@
               <summary>영상은 이 기기 밖으로 나가지 않아요 · 개인정보 안내</summary>
               <div class="advanced-fold-body privacy-body">
                 <p class="small">분석은 이 기기 안에서만 합니다. <b>영상과 사진은 서버로 보내지 않습니다.</b></p>
-                <p class="small">앱을 더 정확하게 만들기 위해 점수, 동작 구간 시간, 직접 고친 경계 같은 <b>숫자 기록만</b> 이름·파일명 없이 보냅니다. 끄면 이 기기에만 저장합니다.</p>
-                <label class="privacy-toggle" for="cloudShareToggle"><input type="checkbox" id="cloudShareToggle" checked /> 익명 숫자 기록 보내기</label>
+                <p class="small">동의하면 앱을 더 정확하게 만들기 위해 점수, 동작 구간 시간, 직접 고친 경계 같은 <b>숫자 기록만</b> 이름·파일명 없이 보냅니다. 동의하지 않으면 이 기기에만 저장합니다.</p>
+                <label class="privacy-toggle" for="cloudShareToggle"><input type="checkbox" id="cloudShareToggle" /> 동의해요 · 익명 숫자 기록 보내기</label>
+                <p class="small">기본은 꺼짐이에요. 본인(14세 미만은 보호자)이 동의할 때만 켜 주세요. 영상·사진·이름·파일명은 보내지 않아요.</p>
                 <p class="small" id="cloudShareStatus" role="status"></p>
                 <button type="button" class="secondary" id="clearLocalRecordsBtn">이 기기의 분석·보정 기록 지우기</button>
                 <p class="small" style="color:var(--muted)">이미 보낸 숫자 기록은 이름이 없어 사람별로 찾아 지울 수 없습니다. 학생(특히 14세 미만)을 촬영할 때는 보호자에게 먼저 알려 주세요.</p>
+              </div>
+            </details>
+            <details class="advanced-fold" id="teacherFold">
+              <summary>선생님용 · 정확도 기록 보기</summary>
+              <div class="advanced-fold-body">
+                <p class="small" id="accuracyMetricSummary">아직 이 기기에 정확도 기록이 없어요. 점수를 보면 품새·감지율·판정 보류 수 같은 숫자만 이 기기에 쌓여요.</p>
+                <p class="small">영상·이름·파일명은 기록하지 않아요. 이 기록만으로 점수나 동작명을 자동으로 바꾸지 않아요. 선생님이 확인한 뒤에만 개선에 써요.</p>
+                <button type="button" class="secondary" id="exportAccuracyMetricBtn">정확도 기록 파일(JSON) 저장</button>
               </div>
             </details>
             <details class="advanced-fold" id="sensitivityFold">
@@ -3954,9 +3967,9 @@
             </details>
             <div class="field-label analyze-label">준비됐어요!</div>
             <div class="primary-actions">
-              <button id="analyzeBtn" class="icon-action" disabled aria-label="분석 시작" title="분석 시작"><span class="ui-icon" aria-hidden="true">▶</span><span class="button-label">분석 시작</span></button>
-              <button id="showReportBtn" class="secondary icon-action" disabled aria-label="리포트 보기" title="리포트"><span class="ui-icon" aria-hidden="true">▤</span><span class="button-label">리포트</span></button>
-              <button id="reanalyzeBtn" class="secondary" disabled hidden>재분석(초기화)</button>
+              <button id="analyzeBtn" class="icon-action" disabled aria-label="점수 보기(분석 시작)" title="점수 보기(분석 시작)"><span class="ui-icon" aria-hidden="true">▶</span><span class="button-label">점수 보기</span></button>
+              <button id="showReportBtn" class="secondary icon-action" disabled aria-label="결과지(리포트) 보기" title="결과지(리포트) 보기"><span class="ui-icon" aria-hidden="true">▤</span><span class="button-label">결과지</span></button>
+              <button id="reanalyzeBtn" class="secondary" disabled hidden>다시 점수 보기(재분석)</button>
               <button id="loadModelBtn" type="button" hidden>모델 준비</button>
             </div>
             <p id="analyzeInlineProgress" class="small analyze-inline-progress" role="status" aria-live="polite" hidden></p>
@@ -3985,7 +3998,7 @@
             </div>
             <div class="skeleton-toggle">
               <input type="checkbox" id="skeletonToggle" />
-              <label for="skeletonToggle">스켈레톤(관절선) 표시</label>
+              <label for="skeletonToggle">몸뼈 그림(스켈레톤·관절선) 표시</label>
               <div class="skeleton-legend">
                 <span class="sk-good">잘 보임</span>
                 <span class="sk-caution">주의</span>
@@ -4044,14 +4057,14 @@
       </div>
 
       <section style="margin-top: 18px;">
-        <h2>분석 요약</h2>
+        <h2>점수 요약(분석 요약)</h2>
         <ul id="reportList" class="list">
           <li>훈련 목적과 품새, 영상을 선택한 뒤 분석 시작을 누르세요.</li>
         </ul>
       </section>
 
       <section style="margin-top: 18px;">
-        <h2>리포트 출력</h2>
+        <h2>결과지(리포트) 출력</h2>
         <p>저장 버튼이 모바일 브라우저에서 막힐 때는 아래 출력 내용을 길게 눌러 복사할 수 있습니다.</p>
         <div class="report-box">
           <textarea id="reportOutput" readonly placeholder="분석 후 리포트 화면 출력 버튼을 누르면 결과가 여기에 표시됩니다."></textarea>
@@ -4068,19 +4081,19 @@
         <p id="segmentDescription" style="display:none"></p>
         <p id="dataCoverageNote" class="movement-estimate-note" style="display:none"></p>
         <div id="manualEditBar" style="display:none;margin:10px 0 12px;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;background:#fff7ed;border:1px solid #fdba74;border-radius:10px">
-          <button type="button" id="manualEditToggle" class="primary" style="font-size:14px;font-weight:700">✏️ 동작 구간 바로잡기</button>
+          <button type="button" id="manualEditToggle" class="primary" style="font-size:14px;font-weight:700">✏️ 동작 나누기 고치기(구간 보정)</button>
           <span id="manualEditHint" class="small" style="color:var(--muted)">원본 영상은 바뀌지 않아요. 시작점이나 동작의 시작·끝이 다르면 각 카드의 시작 시각(초)을 고쳐 넣거나, 합치기·나누기를 눌러 주세요.</span>
           <span id="correctionLogStatus" class="small" style="color:var(--muted)"></span>
-          <button type="button" id="restoreAutoBtn" class="secondary" style="font-size:12px;display:none">자동 결과로 되돌리기</button>
-          <button type="button" id="confirmBoundariesBtn" class="secondary" style="font-size:12px;display:none">구간 확인 완료</button>
-          <button type="button" id="loadSavedCorrectionBtn" class="secondary" style="font-size:12px;display:none">🔖 저장된 보정 불러오기</button>
-          <button type="button" id="exportCorrectionBtn" class="secondary" style="font-size:12px;display:none">보정 기록 내보내기</button>
+          <button type="button" id="restoreAutoBtn" class="secondary" style="font-size:14px;min-height:44px;display:none">자동 결과로 되돌리기</button>
+          <button type="button" id="confirmBoundariesBtn" class="secondary" style="font-size:14px;min-height:44px;display:none">구간 확인 완료</button>
+          <button type="button" id="loadSavedCorrectionBtn" class="secondary" style="font-size:14px;min-height:44px;display:none">🔖 저장된 보정 불러오기</button>
+          <button type="button" id="exportCorrectionBtn" class="secondary" style="font-size:14px;min-height:44px;display:none">고친 기록 저장하기(보정 내보내기)</button>
         </div>
         <div id="segments" class="segments"></div>
       </section>
       </section>
       <section id="comparePanel" class="app-panel">
-        <h2>전/후 비교</h2>
+        <h2>옛날과 지금 비교(전/후 비교)</h2>
         <div id="compareUploadLayer" class="compare-layer-view">
           <div class="tool-panel compare-upload-panel">
             <div class="compare-layer-head">
@@ -4389,7 +4402,70 @@
       const CLOUD_SHARE_PREF_KEY = "poomsae_cloud_share_pref_v1";
       const PRIVACY_NOTICE_SEEN_KEY = "poomsae_privacy_notice_seen_v1";
       function cloudSharingEnabled() {
-        try { return localStorage.getItem(CLOUD_SHARE_PREF_KEY) !== "off"; } catch (e) { return true; }
+        try { return localStorage.getItem(CLOUD_SHARE_PREF_KEY) === "on"; } catch (e) { return false; }
+      }
+      // 기준 비교가 있는 품새만 정직하게 표시한다. 교본은 '참고' 자세 비교, 영상은 동작 흐름 비교다.
+      const TEXTBOOK_REFERENCE_KEYS = new Set(["taegeuk_1", "taegeuk_2", "taegeuk_3", "taegeuk_4", "taegeuk_5", "taegeuk_6", "koryo"]);
+      const VIDEO_REFERENCE_KEYS = new Set(["taegeuk_5", "taegeuk_6", "koryo"]);
+      function referenceCoverageFor(poomsaeKey) {
+        const textbook = TEXTBOOK_REFERENCE_KEYS.has(poomsaeKey);
+        const video = VIDEO_REFERENCE_KEYS.has(poomsaeKey);
+        return { textbook, video, level: textbook && video ? "both" : textbook ? "textbook_only" : "none" };
+      }
+      // 정확도 검증 지표: 이 기기에만 숫자만 쌓는다(영상·이름·파일명 없음, 자동학습으로 점수 변경 없음).
+      const ACCURACY_METRIC_LOG_KEY = "poomsae_accuracy_metric_log_v1";
+      const ACCURACY_METRIC_LOG_MAX = 200;
+      function loadAccuracyMetricLog() {
+        try { const rows = JSON.parse(localStorage.getItem(ACCURACY_METRIC_LOG_KEY) || "[]"); return Array.isArray(rows) ? rows : []; }
+        catch (e) { return []; }
+      }
+      function recordAccuracyMetric(report) {
+        if (!report || typeof report !== "object") return null;
+        const segments = Array.isArray(report.segments) ? report.segments : [];
+        const holdCount = segments.filter((segment) => String(segment.label || "").includes("판정 보류")).length;
+        const coverage = referenceCoverageFor(String(report.poomsae?.id || ""));
+        const metric = {
+          schema: "poomsae-accuracy-metric-v1",
+          recorded_at: new Date().toISOString(),
+          poomsae: String(report.poomsae?.id || "").slice(0, 80),
+          reference_coverage: coverage.level,
+          segment_count: segments.length,
+          hold_count: holdCount,
+          hold_rate: segments.length ? Number((holdCount / segments.length).toFixed(3)) : 0,
+          detection_rate: Number(report.summary?.detection_rate) || 0,
+          analysis_confidence: Number(report.analysis_reliability?.analysis_confidence) || 0,
+          score_100: Number(report.summary?.score_100) || 0,
+          correction_count: Math.max(0, Math.round(Number(report.correction_log?.total) || 0)),
+          cloud_share_consented: cloudSharingEnabled()
+        };
+        try {
+          const next = [...loadAccuracyMetricLog(), metric].slice(-ACCURACY_METRIC_LOG_MAX);
+          localStorage.setItem(ACCURACY_METRIC_LOG_KEY, JSON.stringify(next));
+        } catch (e) { /* 저장 실패해도 분석 결과는 그대로 보여준다 */ }
+        updateAccuracyMetricUi();
+        return metric;
+      }
+      function accuracyMetricSummary() {
+        const rows = loadAccuracyMetricLog();
+        const average = (values) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+        const byPoomsae = {};
+        for (const row of rows) byPoomsae[row.poomsae] = (byPoomsae[row.poomsae] || 0) + 1;
+        return {
+          count: rows.length,
+          by_poomsae: byPoomsae,
+          average_detection_rate: Number(average(rows.map((row) => Number(row.detection_rate) || 0)).toFixed(3)),
+          average_analysis_confidence: Number(average(rows.map((row) => Number(row.analysis_confidence) || 0)).toFixed(3)),
+          average_hold_rate: Number(average(rows.map((row) => Number(row.hold_rate) || 0)).toFixed(3)),
+          no_reference_count: rows.filter((row) => row.reference_coverage === "none").length
+        };
+      }
+      function updateAccuracyMetricUi() {
+        const el = document.getElementById("accuracyMetricSummary");
+        if (!el) return;
+        const summary = accuracyMetricSummary();
+        el.textContent = summary.count
+          ? `이 기기 기록 ${summary.count}건 · 평균 감지율 ${Math.round(summary.average_detection_rate * 100)}% · 평균 신뢰도 ${Math.round(summary.average_analysis_confidence * 100)}% · 판정 보류 비율 ${Math.round(summary.average_hold_rate * 100)}%`
+          : "아직 이 기기에 정확도 기록이 없어요. 점수를 보면 품새·감지율·판정 보류 수 같은 숫자만 이 기기에 쌓여요.";
       }
       // 예전 버전이 대기열에 남긴 기록에서도 파일명(학생 이름·나이가 들어갈 수 있음)을 빼고 보낸다.
       function sanitizeCloudPayload(collection, payload) {
@@ -4426,8 +4502,8 @@
         const status = document.getElementById("cloudShareStatus");
         if (toggle) toggle.checked = enabled;
         if (status) status.textContent = enabled
-          ? "켜짐: 숫자 기록만 이름 없이 보냅니다."
-          : "꺼짐: 새 기록을 보내지 않고 이 기기에만 저장합니다.";
+          ? "켜짐(동의함): 숫자 기록만 이름 없이 보냅니다. 언제든 끌 수 있어요."
+          : "꺼짐(기본): 보내지 않고 이 기기에만 저장합니다. 동의할 때만 켜 주세요.";
       }
       function setCloudSharingEnabled(enabled) {
         try { localStorage.setItem(CLOUD_SHARE_PREF_KEY, enabled ? "on" : "off"); } catch (e) { /* 저장 실패 시 이번 화면에서만 적용 */ }
@@ -4445,7 +4521,7 @@
         const keys = [
           LOCAL_TEAM_REPORT_HISTORY_KEY, LOCAL_PAIR_REPORT_HISTORY_KEY, LOCAL_INDIVIDUAL_REPORT_HISTORY_KEY,
           LOCAL_EVENT_REPORT_HISTORY_KEY, CORRECTION_LOG_KEY, VIDEO_CORRECTIONS_KEY, LOCAL_BOUNDARY_BIAS_KEY,
-          AUTO_PUBLISH_LOG_KEY
+          AUTO_PUBLISH_LOG_KEY, ACCURACY_METRIC_LOG_KEY
         ];
         for (const key of keys) {
           try { localStorage.removeItem(key); } catch (e) { /* 계속 진행 */ }
@@ -4475,7 +4551,18 @@
           setCloudSharingEnabled(Boolean(event.target.checked));
         });
         document.getElementById("clearLocalRecordsBtn")?.addEventListener("click", clearLocalRecords);
+        document.getElementById("exportAccuracyMetricBtn")?.addEventListener("click", () => {
+          const payload = { exported_at: new Date().toISOString(), summary: accuracyMetricSummary(), records: loadAccuracyMetricLog() };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "poomsae-accuracy-metrics.json";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
         updateCloudShareUi();
+        updateAccuracyMetricUi();
       }
       function loadPendingCloudCorrections() {
         return correctionCloudQueue.pending();
@@ -16176,6 +16263,7 @@ function applyBannerToDom(config) {
           if (trainingMode === "competition" && competitionEvent === "team") saveTeamReportLocally(latestReport);
           if (trainingMode === "competition" && competitionEvent === "pair") savePairReportLocally(latestReport);
           if (trainingMode === "competition" && competitionEvent === "individual") saveIndividualReportLocally(latestReport);
+          recordAccuracyMetric(latestReport);
           sendLearningReportToCloud(latestReport);
           setTimeout(showAnalysisReviewReminder, 0);
         }
