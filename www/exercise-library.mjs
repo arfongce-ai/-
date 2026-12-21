@@ -653,7 +653,8 @@ function collectNeeds(report) {
     const finish = segment?.finishMetrics;
     const uncertain = !!(finish && finish.available && !finish.clearStop);
     const hasKick = /차기|차고|kick/.test(`${segment?.name || ""} ${(segment?.kickStages || []).join(" ")} ${type}`);
-    const severity = (score) => Number.isFinite(Number(score)) ? Math.max(0, 72 - Number(score)) / 72 : 0;
+    // Number(null) === 0이라 null 점수가 최대 약점으로 읽히던 것을 막는다(numberOr와 같은 기준).
+    const severity = (score) => score != null && score !== "" && Number.isFinite(Number(score)) ? Math.max(0, 72 - Number(score)) / 72 : 0;
     const snap = severity(segment?.snapScore);
     const still = severity(segment?.stillnessScore);
     const stanceSeverity = severity(segment?.stanceScore);
@@ -669,9 +670,10 @@ function collectNeeds(report) {
     // 동작 하나만 낮아도 추천하던 예전 기준으로는 시범 영상 15개 중 11개에 '속도가 느려요'가 붙었다
     // (유단자 품새는 힘을 주며 천천히 하는 동작이 많아 시범 선수도 20~40% 동작이 55점 미만).
     // 손목·발목이 가려져 속도를 재지 못한 구간과 천천히·정지 동작은 제외한다.
-    const slowSpeed = Number.isFinite(Number(segment?.velocityScore)) ? Math.max(0, 55 - Number(segment.velocityScore)) / 55 : 0;
+    const hasVelocityScore = segment?.velocityScore != null && segment?.velocityScore !== "" && Number.isFinite(Number(segment.velocityScore));
+    const slowSpeed = hasVelocityScore ? Math.max(0, 55 - Number(segment.velocityScore)) / 55 : 0;
     const speedKey = `velocity:${family || "any"}`;
-    if (!finish?.speedUncertain && !skipSpeed && Number.isFinite(Number(segment?.velocityScore))) {
+    if (!finish?.speedUncertain && !skipSpeed && hasVelocityScore) {
       speedJudgedByFamily.set(speedKey, (speedJudgedByFamily.get(speedKey) || 0) + 1);
     }
     if (slowSpeed > 0 && !finish?.speedUncertain && !skipSpeed) {
@@ -708,7 +710,7 @@ function collectNeeds(report) {
   // 예전 형식 리포트(구간 점수 없이 issue_counts만 있는 경우)만 issue_counts로 보완한다.
   // 구간 점수가 있으면 위 구간별 판단이 우선 — 예전에는 이 보완이 '번호 없는 속도 약점'을 다시 만들었다.
   const hasSegmentScores = segments.some((segment) => ["velocityScore", "snapScore", "stillnessScore", "stanceScore"]
-    .some((field) => Number.isFinite(Number(segment?.[field]))));
+    .some((field) => segment?.[field] != null && segment?.[field] !== "" && Number.isFinite(Number(segment[field]))));
   const issueCounts = !hasSegmentScores && Array.isArray(report?.summary?.issue_counts) ? report.summary.issue_counts : [];
   issueCounts.forEach((issue) => {
     const key = String(issue?.key || "");
