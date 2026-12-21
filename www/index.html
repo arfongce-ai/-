@@ -4406,7 +4406,7 @@
       }
       // 기준 비교가 있는 품새만 정직하게 표시한다. 교본은 '참고' 자세 비교, 영상은 동작 흐름 비교다.
       const TEXTBOOK_REFERENCE_KEYS = new Set(["taegeuk_1", "taegeuk_2", "taegeuk_3", "taegeuk_4", "taegeuk_5", "taegeuk_6", "koryo"]);
-      const VIDEO_REFERENCE_KEYS = new Set(["taegeuk_5", "taegeuk_6", "koryo", "ilyeo", "taegeuk_8", "jitae", "keumgang", "sipjin", "taebaek", "pyongwon", "cheonkwon"]);
+      const VIDEO_REFERENCE_KEYS = new Set(["taegeuk_5", "taegeuk_6", "taegeuk_7", "koryo", "ilyeo", "taegeuk_8", "jitae", "keumgang", "sipjin", "taebaek", "pyongwon", "cheonkwon"]);
       function referenceCoverageFor(poomsaeKey) {
         const textbook = TEXTBOOK_REFERENCE_KEYS.has(poomsaeKey);
         const video = VIDEO_REFERENCE_KEYS.has(poomsaeKey);
@@ -9576,6 +9576,7 @@ function applyBannerToDom(config) {
       [
         ["taegeuk_5", "./models/taegeuk-5-video-reference.json"],
         ["taegeuk_6", "./models/taegeuk-6-video-reference.json"],
+        ["taegeuk_7", "./models/taegeuk-7-video-reference.json"],
         ["taegeuk_8", "./models/taegeuk-8-video-reference.json"],
         ["koryo", "./models/koryo-video-reference.json"],
         ["ilyeo", "./models/ilyeo-video-reference.json"],
