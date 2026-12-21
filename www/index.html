@@ -4410,7 +4410,9 @@
       function referenceCoverageFor(poomsaeKey) {
         const textbook = TEXTBOOK_REFERENCE_KEYS.has(poomsaeKey);
         const video = VIDEO_REFERENCE_KEYS.has(poomsaeKey);
-        return { textbook, video, level: textbook && video ? "both" : textbook ? "textbook_only" : "none" };
+        // 영상 기준만 있는 품새(태극8·금강 등)를 "none"으로 세면 정확도 지표의
+        // 기준 없음 건수가 부풀려진다. video_only를 따로 구분한다.
+        return { textbook, video, level: textbook && video ? "both" : textbook ? "textbook_only" : video ? "video_only" : "none" };
       }
       // 정확도 검증 지표: 이 기기에만 숫자만 쌓는다(영상·이름·파일명 없음, 자동학습으로 점수 변경 없음).
       const ACCURACY_METRIC_LOG_KEY = "poomsae_accuracy_metric_log_v1";
@@ -9141,10 +9143,12 @@ function applyBannerToDom(config) {
         const alignLabel = compareAlignMode?.selectedOptions?.[0]?.textContent || "자동 수정 OFF";
         const offsetSize = Math.hypot(compareAlignOffset.x || 0, compareAlignOffset.y || 0);
         const overlapScore = Math.max(40, Math.min(100, Math.round(100 - offsetSize * 180 - absPct * 0.8)));
+        // 겹침 점수는 위치 오프셋과 시간 차이만으로 계산한다. 자세 자체를 비교한 값이
+        // 아니므로 "자세가 잘 맞아요"처럼 단정하지 않는다.
         const summary = overlapScore >= 85
-          ? "두 영상이 아주 비슷하게 겹쳐요."
+          ? "두 영상의 위치와 시간이 아주 비슷하게 겹쳐요."
           : overlapScore >= 70
-          ? "전보다 자세가 꽤 잘 맞아요."
+          ? "두 영상의 위치와 시간이 꽤 잘 겹쳐요."
           : "아직 위치를 조금 더 맞추면 좋아요.";
         const tip = alignMode === "none"
           ? "발목이나 어깨 기준을 선택하면 더 정확히 겹쳐볼 수 있어요."
@@ -9210,7 +9214,7 @@ function applyBannerToDom(config) {
           경기 구분: ${escapeHtml(eventLabel(report.competition_event))} · ${report.expected_athletes}명<br>
           ${escapeHtml(report.child_summary)}<br>
           시간: ${escapeHtml(report.child_time_text)}<br>
-          겹침 점수: ${report.overlap_score}점<br>
+          겹침 점수(위치·시간 기준): ${report.overlap_score}점<br>
           다음 연습: ${escapeHtml(report.child_tip)}${analysisDelta}
         `);
       }
@@ -9609,10 +9613,27 @@ function applyBannerToDom(config) {
       let actionQualityModel = null;
       const textbookPoseReferences = {};
       const videoMotionReferences = {};
-      fetch("./models/action-quality-v1.json", { cache: "no-store" })
+      // 기준 파일은 페이지 로드 때 비동기로 받는다. 분석을 빨리 시작하면 기준이 아직
+      // 도착하지 않아 비교가 조용히 빠지고 같은 영상도 실행마다 신뢰도가 달라졌다.
+      // 분석 시작 전에 선택한 품새의 기준 로딩을 기다린다(ensureReferencesLoaded).
+      const referenceLoadPromises = new Map();
+      referenceLoadPromises.set("action-model", fetch("./models/action-quality-v1.json", { cache: "no-store" })
         .then((response) => response.ok ? response.json() : null)
         .then((model) => { actionQualityModel = model; })
-        .catch(() => { actionQualityModel = null; });
+        .catch(() => { actionQualityModel = null; }));
+      async function ensureReferencesLoaded(poomsaeKey) {
+        const pending = [
+          referenceLoadPromises.get("action-model"),
+          referenceLoadPromises.get(`textbook:${poomsaeKey}`),
+          referenceLoadPromises.get(`video:${poomsaeKey}`)
+        ].filter(Boolean);
+        if (!pending.length) return;
+        // 네트워크가 느리거나 끊겨도 분석 자체는 막지 않는다(기준 없이 진행).
+        await Promise.race([
+          Promise.allSettled(pending),
+          new Promise((resolve) => setTimeout(resolve, 8000))
+        ]);
+      }
       [
         ["taegeuk_1", "./models/taegeuk-1-textbook-reference.json"],
         ["taegeuk_2", "./models/taegeuk-2-textbook-reference.json"],
@@ -9622,14 +9643,14 @@ function applyBannerToDom(config) {
         ["taegeuk_6", "./models/taegeuk-6-textbook-reference.json"],
         ["koryo", "./models/koryo-textbook-reference.json"]
       ].forEach(([poomsaeKey, referenceUrl]) => {
-        fetch(referenceUrl, { cache: "no-store" })
+        referenceLoadPromises.set(`textbook:${poomsaeKey}`, fetch(referenceUrl, { cache: "no-store" })
           .then((response) => response.ok ? response.json() : null)
           .then((reference) => {
             if (reference) textbookPoseReferences[poomsaeKey] = reference;
           })
           .catch(() => {
             delete textbookPoseReferences[poomsaeKey];
-          });
+          }));
       });
       [
         ["taegeuk_5", "./models/taegeuk-5-video-reference.json"],
@@ -9646,14 +9667,14 @@ function applyBannerToDom(config) {
         ["cheonkwon", "./models/cheonkwon-video-reference.json"],
         ["hansu", "./models/hansu-video-reference.json"]
       ].forEach(([poomsaeKey, referenceUrl]) => {
-        fetch(referenceUrl, { cache: "no-store" })
+        referenceLoadPromises.set(`video:${poomsaeKey}`, fetch(referenceUrl, { cache: "no-store" })
           .then((response) => response.ok ? response.json() : null)
           .then((reference) => {
             if (reference) videoMotionReferences[poomsaeKey] = reference;
           })
           .catch(() => {
             delete videoMotionReferences[poomsaeKey];
-          });
+          }));
         });
       let latestReport = null;
       // 수동 구간 조정용: 마지막 분석의 경계/모션/프레임 캐시와 동작 목록을 보존한다.
@@ -10824,6 +10845,12 @@ function applyBannerToDom(config) {
       }
       // 경기품새 핵심 수정 포인트: 점수를 가장 많이 되돌릴 한 가지(가장 약한 측정 지표).
       function keyFixPoint(segment) {
+        // 끝 멈춤을 구간 안에서 확인하지 못했으면 맺음·정지 약점으로 단정하지 않는다
+        // (segmentIssueDetails의 '끝 멈춤 확인' 묶음과 같은 기준).
+        const finish = segment.finishMetrics;
+        if (finish && finish.available && !finish.clearStop) {
+          return { key: "finish_check", score: segment.snapScore, label: "끝 멈춤 확인", fix: "구간 재생으로 동작 끝 위치를 먼저 확인하세요. 경계가 맞으면 끝 자세에서 0.3초 이상 정지해 맺음을 분명히 하면 표현성 감점이 줄어듭니다." };
+        }
         const items = [
           { key: "velocity", score: segment.velocityScore, label: "완급(속도 대비)", fix: "준비는 더 느리게, 기술 끝은 더 짧고 빠르게 끊어 속도 대비를 분명히 하면 표현성 점수가 오릅니다." },
           { key: "snap", score: segment.snapScore, label: "맺음", fix: "동작 끝에서 힘을 한 점에 모아 0.5초 정지하고 반대손 회수를 맞추면 표현성 감점이 줄어듭니다." },
@@ -15602,6 +15629,9 @@ function applyBannerToDom(config) {
       function summarizeRepeatedIssues(results) {
         const issueMap = new Map();
         results.forEach((result) => {
+          // 준비·기합 구간은 기술 약점으로 세지 않는다(보강운동 collectNeeds와 같은 기준).
+          // 준비 구간 점수가 낮으면 '먼저 고칠 점'에 준비서기가 기술 문제로 섞였다.
+          if (result.movementType === "kihap" || result.orderLabel === "준비" || result.orderLabel === "기합") return;
           if (result.powerScore >= 78) return;
           const issue = repeatedIssueFor(result);
           const prev = issueMap.get(issue.key) || { ...issue, count: 0, examples: [] };
@@ -15843,7 +15873,7 @@ function applyBannerToDom(config) {
         const score100 = avg;
         const detected = results.filter((r) => r.detected).length;
         const detectRate = detected / Math.max(results.length, 1);
-        const weak = results.filter((r) => r.powerScore < 55).slice(0, 3);
+        const weak = results.filter((r) => r.powerScore < 55 && r.movementType !== "kihap" && r.orderLabel !== "준비" && r.orderLabel !== "기합").slice(0, 3);
         const type = avg >= 78 && detectRate >= .8 ? "good" : avg >= 55 && detectRate >= .5 ? "caution" : "bad";
         const label = trainingMode === "exam"
           ? (type === "good" ? "큰 문제 적음" : type === "caution" ? "수정 필요" : "지도자 확인")
@@ -16398,6 +16428,7 @@ function applyBannerToDom(config) {
         warnIfFilenamePoomsaeMismatch();
         const reportBeforeRun = latestReport;
         await loadBoundaryBias();
+        await ensureReferencesLoaded(selectedPoomsaeKey);
         if (!poseLandmarker) {
           await loadModel();
         }

@@ -42,6 +42,24 @@ test('recommendations are conditioning exercises, not technique practice', async
   }
 });
 
+test('null segment scores do not become exercise weaknesses', async () => {
+  const { buildPoomsaeExerciseRecommendations } = await load('www/exercise-library.mjs');
+  const segments = [
+    { order: 1, name: '왼앞굽이 왼아래막기', velocityScore: null, snapScore: null, stillnessScore: null, stanceScore: null, powerScore: null }
+  ];
+  const picks = buildPoomsaeExerciseRecommendations({ segments, summary: { score_100: 90 } });
+  assert.ok(picks.length >= 2);
+  for (const pick of picks) assert.equal(pick.focus_need, 'general', pick.name);
+});
+
+test('reference coverage distinguishes video-only poomsae and analysis waits for references', () => {
+  assert.ok(html.includes('video ? "video_only" : "none"'));
+  assert.ok(html.includes('await ensureReferencesLoaded(selectedPoomsaeKey);'));
+  assert.ok(html.includes('referenceLoadPromises.set(`video:${poomsaeKey}`'));
+  // 준비·기합 구간은 반복 문제 집계에서 제외한다.
+  assert.ok(html.includes('result.orderLabel === "준비" || result.orderLabel === "기합") return;'));
+});
+
 test('live pose detection is limited while recording and unchanged otherwise', async () => {
   const start = html.indexOf('      const CAPTURE_RECORDING_DETECT_INTERVAL_MS');
   const end = html.indexOf('\n      }\n', html.indexOf('function startCapturePoseLoop', start)) + 8;
