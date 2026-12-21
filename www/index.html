@@ -4406,7 +4406,7 @@
       }
       // 기준 비교가 있는 품새만 정직하게 표시한다. 교본은 '참고' 자세 비교, 영상은 동작 흐름 비교다.
       const TEXTBOOK_REFERENCE_KEYS = new Set(["taegeuk_1", "taegeuk_2", "taegeuk_3", "taegeuk_4", "taegeuk_5", "taegeuk_6", "koryo"]);
-      const VIDEO_REFERENCE_KEYS = new Set(["taegeuk_5", "taegeuk_6", "koryo", "ilyeo", "taegeuk_8", "jitae", "keumgang", "sipjin", "taebaek", "pyongwon", "cheonkwon"]);
+      const VIDEO_REFERENCE_KEYS = new Set(["taegeuk_5", "taegeuk_6", "koryo", "ilyeo", "taegeuk_8", "jitae", "keumgang", "sipjin", "taebaek", "pyongwon", "cheonkwon", "hansu"]);
       function referenceCoverageFor(poomsaeKey) {
         const textbook = TEXTBOOK_REFERENCE_KEYS.has(poomsaeKey);
         const video = VIDEO_REFERENCE_KEYS.has(poomsaeKey);
@@ -9584,7 +9584,8 @@ function applyBannerToDom(config) {
         ["sipjin", "./models/sipjin-video-reference.json"],
         ["taebaek", "./models/taebaek-video-reference.json"],
         ["pyongwon", "./models/pyongwon-video-reference.json"],
-        ["cheonkwon", "./models/cheonkwon-video-reference.json"]
+        ["cheonkwon", "./models/cheonkwon-video-reference.json"],
+        ["hansu", "./models/hansu-video-reference.json"]
       ].forEach(([poomsaeKey, referenceUrl]) => {
         fetch(referenceUrl, { cache: "no-store" })
           .then((response) => response.ok ? response.json() : null)
