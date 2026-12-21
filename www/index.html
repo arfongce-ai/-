@@ -9577,7 +9577,8 @@ function applyBannerToDom(config) {
         ["taegeuk_5", "./models/taegeuk-5-video-reference.json"],
         ["taegeuk_6", "./models/taegeuk-6-video-reference.json"],
         ["taegeuk_8", "./models/taegeuk-8-video-reference.json"],
-        ["koryo", "./models/koryo-video-reference.json"]
+        ["koryo", "./models/koryo-video-reference.json"],
+        ["sipjin", "./models/sipjin-video-reference.json"]
       ].forEach(([poomsaeKey, referenceUrl]) => {
         fetch(referenceUrl, { cache: "no-store" })
           .then((response) => response.ok ? response.json() : null)
