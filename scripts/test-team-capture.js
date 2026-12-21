@@ -33,6 +33,14 @@ assertContains(/--capture-overlay-row-1:[\s\S]*?--capture-overlay-row-2:[\s\S]*?
 assertContains(/\.capture-focus-ring\s*\{\s*display:\s*none;/, "녹화 버튼과 겹치는 장식 오버레이가 남아 있습니다.");
 assertContains(/numPoses:\s*3/, "Pose Landmarker가 3인 검출로 설정되지 않았습니다.");
 assertContains(/collectCaptureLandmarks/, "분할 화면 3인 보강 검출이 없습니다.");
+assertContains(/const wanted = captureExpectedAthletes\(\);/, "촬영 인원수(1·2·3명)만큼만 검출하도록 설정되지 않았습니다.");
+assertContains(/CAPTURE_CROP_RESCUE_INTERVAL_MS/, "크롭 보강 검출 간격 제한이 없습니다.");
+assertContains(/missingCrop/, "비어 있는 자리 크롭만 보강 검출하지 않습니다.");
+assertContains(/const aligned = Array\(expectedAthletes\)\.fill\(null\);/, "선수 자리(슬롯) 유지 정렬이 없습니다.");
+assertContains(/function poseListFromLandmarks\(/, "빈 자리(null) 포함 선수 목록 구분이 없습니다.");
+assertContains(/captureRecordingDetectIntervalMs/, "인원수별 녹화 중 검출 간격이 없습니다.");
+assertContains(/recentCounts/, "동시 인식 안정 판정의 최근 표본 기록이 없습니다.");
+assertContains(/allLandmarks: tracks/, "분석 선수 추적이 자리 유지 목록으로 저장되지 않습니다.");
 assertContains(/id="capturePairPose"[^>]*>복식전 · 2명/, "복식전 2인 촬영 선택이 없습니다.");
 assertContains(/capturePoseMode\s*=\s*mode === "single" \? "single" : mode === "pair" \? "pair" : "multi"/, "복식전 촬영 모드가 연결되지 않았습니다.");
 assertContains(/captureExpectedAthletes\(\)/, "촬영 경기 유형별 기대 인원 계산이 없습니다.");
