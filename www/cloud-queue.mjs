@@ -54,9 +54,27 @@ export function createPersistentCloudQueue({ key, storage, getTransport, onStatu
   function pending() {
     return read().map(({ __queue_id, ...payload }) => payload);
   }
+  const sentKey = `${key}:sent-hashes`;
+  function payloadHash(payload) {
+    const text = JSON.stringify(payload);
+    let h1 = 0x811c9dc5, h2 = 0x01000193;
+    for (let i = 0; i < text.length; i++) { h1 = Math.imul(h1 ^ text.charCodeAt(i), 0x01000193); h2 = Math.imul(h2 + text.charCodeAt(i), 31); }
+    return `${text.length}:${(h1>>>0).toString(36)}:${(h2>>>0).toString(36)}`;
+  }
+  function sentHashes() {
+    try { const v = JSON.parse(storage.getItem(sentKey) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+  }
+  function markSent(payload) {
+    try { storage.setItem(sentKey, JSON.stringify([...sentHashes(), payloadHash(payload)].slice(-200))); } catch {}
+  }
   function enqueue(payload) {
-    // Snapshot the payload: later UI edits must not mutate an already queued record.
-    const row = { ...JSON.parse(JSON.stringify(payload)), __queue_id: id() };
+    // Duplicate guard: identical payload already pending or already sent is not queued again.
+    const snapshot = JSON.parse(JSON.stringify(payload));
+    const hash = payloadHash(snapshot);
+    const existing = read().find(row => { const { __queue_id, ...rest } = row; return payloadHash(rest) === hash; });
+    if (existing) return existing.__queue_id;
+    if (sentHashes().includes(hash)) return null;
+    const row = { ...snapshot, __queue_id: id() };
     // Never trim unacknowledged records. A quota failure keeps them in memory and is visible.
     write([...read(), row]);
     notify();
@@ -85,6 +103,7 @@ export function createPersistentCloudQueue({ key, storage, getTransport, onStatu
         const { __queue_id, ...payload } = row;
         try {
           await transport(payload);
+          markSent(payload);
           write(read().filter(item => item.__queue_id !== __queue_id));
           count++;
           sent++;
