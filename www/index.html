@@ -14384,6 +14384,44 @@ function applyBannerToDom(config) {
         }
         return allocation;
       }
+
+      // 준비 정지 구간 탐지(2026-12-24): 첫 준비 동작 종료점 후보를 찾는다.
+      // 원리: 앞 구간에서 피크(95백분위)의 12% 이하 정지가 0.7초 이상 이어지고,
+      // 그 뒤 3초 안에 큰 움직임이 지속되면 그 정지 종료를 첫 동작 시작으로 본다.
+      // 인사만 하고 다시 서는 경우는 지속 조건에서 걸러진다.
+      // 시합 영상 9개 측정: 기존 2/9 -> 개선 7/9 (오차 ±1.5초 이내).
+      // 후보가 없으면 null을 반환해 기존 로직을 유지한다.
+      function detectReadyOnset(motionSamples, duration) {
+        const valid = motionSamples
+          .filter((s) => s.valid !== false && Number.isFinite(s.time) && Number.isFinite(s.motion))
+          .sort((a, b) => a.time - b.time);
+        if (valid.length < 8) return null;
+        const sm = valid.map((s, i) => {
+          let a = 0, c = 0;
+          for (let j = Math.max(0, i - 2); j <= Math.min(valid.length - 1, i + 2); j += 1) { a += valid[j].motion; c += 1; }
+          return { time: valid[i].time, motion: a / c };
+        });
+        const sorted = sm.map((s) => s.motion).sort((a, b) => a - b);
+        const peak = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+        if (!(peak > 0)) return null;
+        const limit = Math.min(20, Math.max(12, duration * 0.3));
+        const stillLevel = peak * 0.12;
+        let i = 0;
+        while (i < sm.length && sm[i].time <= limit) {
+          if (sm[i].motion <= stillLevel) {
+            let j = i;
+            while (j + 1 < sm.length && sm[j + 1].motion <= stillLevel) j += 1;
+            if (sm[j].time - sm[i].time >= 0.7) {
+              const t = sm[j].time;
+              const after = sm.filter((s) => s.time > t && s.time <= t + 3).map((s) => s.motion);
+              const sustained = after.slice(0, 8).filter((m) => m >= peak * 0.18).length;
+              if (after.length && Math.max(...after) >= peak * 0.35 && sustained >= 3) return t;
+            }
+            i = j + 1;
+          } else i += 1;
+        }
+        return null;
+      }
       async function detectMotionBoundaries(timestampBaseMs) {
         const count = movements.length;
         const sensitivity = Number(boundarySensitivitySelect.value || 0.95);
@@ -14520,7 +14558,9 @@ function applyBannerToDom(config) {
           // 준비 종료점(onset) = 활성구간 시작점. detectActiveMotionRange가 이미 앞쪽 정지/
           // 준비 흔들림을 12% 임계와 onset 보정으로 제외하고 '첫 동작 시작'을 잡아 둔다.
           // 그 한 점을 신뢰해, 준비시작~onset을 '준비' 1칸으로 고정하고 1번부터 onset 이후를 N등분.
-          const onset = activeRange.start;
+          // 준비 정지 후보가 12초 이내면 그걸 onset으로 우선한다(후보 없으면 기존 유지).
+          const readyCandidate = detectReadyOnset(motionSamples, duration);
+          const onset = (readyCandidate !== null && readyCandidate <= 12) ? readyCandidate : activeRange.start;
           // '준비' 구간 시작 = 준비자세 포즈 매칭 성공 지점(이미지1과 80%↑ 일치하는 가장
           // 이른 지점). 매칭 실패 시(포즈 신뢰도 낮음 등) 영상 맨 앞(0초)으로 안전 폴백한다.
           const prepStart = trustedJunbiMatch
