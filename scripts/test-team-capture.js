@@ -17,15 +17,15 @@ if (/id="captureZoomRange"|id="captureZoomText"|capture-zoom-controls/.test(html
 assertContains(/setWidestCaptureCameraZoom/, "카메라 전체 화각 적용 로직이 없습니다.");
 assertContains(/function captureNativeZoomForFactor\(/, "표시 배율을 실제 카메라 줌으로 변환하는 로직이 없습니다.");
 assertContains(/captureZoomFactor\s*=\s*Math\.max\(0\.5, Math\.min\(1,/, "카메라 배율이 0.5x~1.0x로 제한되지 않았습니다.");
-assertContains(/track\.applyConstraints\(\{ advanced: \[\{ zoom: target \}\] \}\)/, "실제 카메라 트랙에 줌 배율을 적용하지 않습니다.");
+assertContains(/const attempts = \[\s*\{ zoom: \{ exact: target \} \},\s*\{ advanced: \[\{ zoom: target \}\] \}\s*\];[\s\S]*?await track\.applyConstraints\(constraints\)/, "실제 카메라 트랙에 줌 배율을 exact→advanced 순으로 적용하지 않습니다.");
 assertContains(/bindCaptureCameraPinchZoom\(captureStage\)/, "HUD 없이 카메라 배율을 조절하는 핀치 줌이 없습니다.");
 assertContains(/function captureZoomScale\(\)\s*\{[\s\S]*?return 1;/, "카메라 줌을 화면 요소 크기로 다시 적용하고 있습니다.");
 if (/capturePreview\.style\.transform\s*=\s*`[^`]*scale\(/.test(html)) {
   throw new Error("카메라 미리보기에 CSS 확대/축소가 남아 있습니다.");
 }
 assertContains(/body\[data-app-page="capture"\][\s\S]*?\.capture-stage video[\s\S]*?object-fit:\s*contain/, "촬영 미리보기가 전체 화각을 보존하지 않습니다.");
-assertContains(/cameraZoomGesture\s*=\s*"disabled"/, "촬영 화면에서 줌인 제스처가 비활성화되지 않았습니다.");
-assertContains(/captureZoomFactor\s*=\s*0\.5/, "촬영 시작 시 0.5x 광각 고정이 적용되지 않았습니다.");
+assertContains(/cameraZoomGesture\s*=\s*"enabled"/, "촬영 화면에서 핀치 줌 제스처가 활성화되지 않았습니다.");
+assertContains(/const CAPTURE_PREFERRED_ZOOM\s*=\s*0\.5;[\s\S]*?captureZoomFactor\s*=\s*CAPTURE_PREFERRED_ZOOM/, "촬영 시작 시 0.5x 광각 고정이 적용되지 않았습니다.");
 assertContains(/--capture-top-letterbox:\s*clamp\(/, "촬영 화면의 좁은 위쪽 레터박스가 없습니다.");
 assertContains(/--capture-preview-height:\s*calc\(100vw \* 4 \/ 3\)/, "세로 촬영 화면이 3:4 비율이 아닙니다.");
 assertContains(/top:\s*var\(--capture-preview-bottom\)[\s\S]*?background:\s*#000/, "카메라 아래쪽의 넓은 조작 레터박스가 분리되지 않았습니다.");
@@ -41,7 +41,7 @@ assertContains(/function poseListFromLandmarks\(/, "빈 자리(null) 포함 선�
 assertContains(/captureRecordingDetectIntervalMs/, "인원수별 녹화 중 검출 간격이 없습니다.");
 assertContains(/recentCounts/, "동시 인식 안정 판정의 최근 표본 기록이 없습니다.");
 assertContains(/allLandmarks: tracks/, "분석 선수 추적이 자리 유지 목록으로 저장되지 않습니다.");
-assertContains(/id="capturePairPose"[^>]*>복식전 · 2명/, "복식전 2인 촬영 선택이 없습니다.");
+assertContains(/id="capturePairPose"[^>]*>둘이 · 2명\(복식전\)/, "복식전 2인 촬영 선택이 없습니다.");
 assertContains(/capturePoseMode\s*=\s*mode === "single" \? "single" : mode === "pair" \? "pair" : "multi"/, "복식전 촬영 모드가 연결되지 않았습니다.");
 assertContains(/captureExpectedAthletes\(\)/, "촬영 경기 유형별 기대 인원 계산이 없습니다.");
 assertContains(/스켈레톤 동시 인식 안정/, "복식·단체 스켈레톤 동시 인식 상태 표시가 없습니다.");
@@ -91,6 +91,7 @@ assertContains(/detectComparePoses/, "비교 화면에서 복수 선수 스켈�
 assertContains(/compareAnalysisCompatibility/, "서로 다른 경기 유형이나 품새의 비교 차단이 없습니다.");
 assertContains(/analysisReliabilitySummary/, "다중 카메라 분석 신뢰도 요약이 없습니다.");
 assertContains(/confidence_gain_vs_best_single/, "카메라 증가에 따른 신뢰도 향상값이 없습니다.");
+assertContains(/일치도는 기준 자세와 얼마나 비슷한지예요\. 채점 정확도가 아니고, 점수는 바뀌지 않아요\./, "기준 비교 일치도 설명 문구가 없습니다.");
 assertContains(/function previewAdjustedSegment\(/, "수동 시간 수정 후 구간 미리보기 갱신이 없습니다.");
 assertContains(/modalReplayRange\s*=\s*\{/, "수동 시간 수정 후 팝업 재생 범위 갱신이 없습니다.");
 if (!rules.includes("poomsae-learning-report-v3")
