@@ -29,6 +29,16 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // 자동 수집 세션 지표(동의 시에만 앱이 보내는 익명 숫자 1건).
+    // read 관리자만, update 금지, delete는 관리자만(90일 보관 집행용).
+    // docs/session-metrics-pipeline.md 참조.
+    match /session_metrics/{docId} {
+      allow create: if isValidSessionMetric(request.resource.data);
+      allow read: if isAdmin();
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
     // GPT·지도자 검수 원본: 일반 사용자 보정과 분리해 출처 위조를 막는다.
     // 관리자 화면에서 가져온 명시적 검수 JSON만 이 컬렉션에 저장한다.
     match /calibration_reviews/{docId} {
@@ -239,6 +249,34 @@ service cloud.firestore {
         && d.review_status in ['gpt_reviewed', 'expert_approved']
         && d.result_boundary_ratios is list
         && d.size() < 30;
+    }
+    // 세션 지표: 앱이 보내는 필드만 허용(파일명·이름·좌표 시계열 거부).
+    function isValidSessionMetric(d) {
+      return d.schema == 'poomsae-session-metric-v1'
+        && d.keys().hasOnly(['schema', 'poomsae', 'reference_coverage', 'training_mode',
+          'expected_athletes', 'duration_bucket_s', 'segment_count', 'hold_count',
+          'hold_rate', 'detection_rate', 'analysis_confidence', 'score_100',
+          'capture', 'movements', 'created'])
+        && d.poomsae is string && d.poomsae.size() <= 80
+        && d.reference_coverage in ['both', 'textbook_only', 'video_only', 'none']
+        && d.training_mode in ['exam', 'competition', 'other']
+        && d.expected_athletes is number
+        && d.expected_athletes >= 1 && d.expected_athletes <= 3
+        && d.duration_bucket_s is number && d.duration_bucket_s >= 0
+        && d.segment_count is number
+        && d.segment_count >= 1 && d.segment_count <= 80
+        && d.hold_count is number && d.hold_count >= 0
+        && d.hold_rate is number && d.hold_rate >= 0 && d.hold_rate <= 1
+        && d.detection_rate is number && d.detection_rate >= 0 && d.detection_rate <= 1
+        && d.analysis_confidence is number
+        && d.analysis_confidence >= 0 && d.analysis_confidence <= 1
+        && d.score_100 is number && d.score_100 >= 0 && d.score_100 <= 100
+        && d.capture is map && d.capture.size() <= 6
+        && d.capture.keys().hasOnly(['orientation', 'aspect_ratio',
+          'resolution_bucket', 'camera_count', 'fps_bucket'])
+        && d.movements is list && d.movements.size() <= 80
+        && serverCreated(d)
+        && d.size() < 24;
     }
     function isValidBanner(d) {
       return d.keys().hasOnly(['enabled', 'imageUrl', 'linkUrl', 'startAt', 'endAt'])
