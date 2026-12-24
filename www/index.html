@@ -11299,6 +11299,8 @@ function applyBannerToDom(config) {
                     ? `<span class="status good">영상 흐름 반영</span>`
                     : `<span class="status caution">참고용</span>`}
                 </p>` : ""}
+              ${(segment.textbookMatch?.available || segment.videoMotionMatch?.available) ? `
+                <p class="movement-estimate-note">일치도는 기준 자세와 얼마나 비슷한지예요. 채점 정확도가 아니고, 점수는 바뀌지 않아요.</p>` : ""}
               ${connectionExtra}${compoundExtra}${examExtra}${competitionExtra}${gangyuExtra}
               <div class="scene-issues">${issueMarkup || `<p class="scene-praise">${trainingMode === "competition"
                 ? `보완이 필요한 항목이 없어요(모든 지표 ${ISSUE_SCORE_THRESHOLD} 이상).`
