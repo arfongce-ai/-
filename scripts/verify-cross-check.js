@@ -215,8 +215,8 @@ assertContains(webHtml, "<summary>도움말 보기</summary>", "접을 수 있�
 assertContains(webHtml, "program-guide-steps", "프로그램 사용 순서 목록 존재");
 assertContains(webHtml, "이 앱은 수련생과 지도자를 위한 보조 도우미입니다.", "프로그램 사용 설명서 하단 보조 도우미 안내 존재");
 assertContains(webHtml, "안드로이드는 브라우저 메뉴에서 '앱 설치/홈 화면에 추가'", "폰 및 태블릿 홈 화면 추가 안내 존재");
-assertContains(webHtml, "① 분석 방식을 골라요:", "설명서에 첫 번째 사용 단계 존재");
-assertContains(webHtml, "⑥ 동작별 결과를 확인해요:", "설명서에 핵심 확인 단계 존재");
+assertContains(webHtml, "1단계 · 분석 방법을 골라요:", "설명서에 첫 번째 사용 단계 존재");
+assertContains(webHtml, "결과 확인:", "설명서에 핵심 확인 단계 존재");
 assertContains(webHtml, "field-label", "단계별 입력 안내 스타일 존재");
 assertContains(webHtml, "if (reportSection) reportSection.hidden = true", "훈련 화면 중복 분석 요약 숨김");
 assertContains(webHtml, ".quick-nav button.active", "하단 메뉴 활성 상태 스타일 존재");
@@ -540,7 +540,7 @@ assertContains(webHtml, "./assets/momgagym-logo.jpg", "앱 하단 몸가짐운�
 assertContains(webHtml, "제작: 울산 몸가짐운동센터", "앱 하단 제작 정보 존재");
 assertContains(webHtml, "https://blog.naver.com/posture_gym/222560486461", "김동규 센터장 소개 링크 존재");
 assertContains(webHtml, ">김동규 센터장</a>", "김동규 센터장 이름에 소개 링크 연결");
-assertContains(webHtml, "@posture_gym_official", "앱 하단 인스타그램 정보 존재");
+assertContains(webHtml, "@ulsan_momgagym_official", "앱 하단 인스타그램 정보 존재");
 assertContains(webHtml, "blog.naver.com/posture_gym", "앱 하단 블로그 정보 존재");
 assertContains(webHtml, "0507-1366-0466", "앱 하단 문의 전화번호 존재");
 assertContains(webHtml, "./assets/partner-taekwondo-logos.png", "새 가로형 파트너 로고 존재");

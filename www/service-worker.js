@@ -1,4 +1,5 @@
-const CACHE_NAME = "poomsae-training-finish-evidence-v10";
+// 배포할 때마다 버전을 올린다. 옛 캐시는 activate에서 지워진다.
+const CACHE_NAME = "poomsae-training-finish-evidence-v11";
 const APP_URL = "./index.html";
 const CORE_ASSETS = [
   "./",
@@ -80,11 +81,30 @@ self.addEventListener("fetch", (event) => {
     })());
     return;
   }
+  // JS 모듈은 네트워크 우선: 수정이 기존 방문자에게 바로 닿게 하고,
+  // 연결이 없을 때만 캐시본으로 연다.
+  const isScript = /\.(?:mjs|js)$/.test(new URL(event.request.url).pathname);
+  if (isScript) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(event.request);
+        if (response && response.ok && response.type === "basic") {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+        }
+        return response;
+      } catch (error) {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        throw error;
+      }
+    })());
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
       return fetch(event.request).then((response) => {
-        // 같은 출처의 정상 응답은 런타임 캐시에 저장해 다음 오프라인 사용을 보장한다(엔진 파일 포함).
         if (response && response.ok && response.type === "basic") {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});

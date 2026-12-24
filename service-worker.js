@@ -1,4 +1,5 @@
-const CACHE_NAME = "poomsae-training-root-trail-gradient-v6";
+// 배포할 때마다 버전을 올린다. 옛 캐시는 activate에서 지워진다.
+const CACHE_NAME = "poomsae-training-root-trail-gradient-v7";
 const APP_URL = "./www/index.html";
 const CORE_ASSETS = [
   "./",
@@ -50,6 +51,26 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   if (event.request.mode === "navigate") {
     event.respondWith(fetch(event.request).catch(() => caches.match(APP_URL)));
+    return;
+  }
+  // JS 모듈은 네트워크 우선: 수정이 기존 방문자에게 바로 닿게 하고,
+  // 연결이 없을 때만 캐시본으로 연다.
+  const isScript = /\.(?:mjs|js)$/.test(new URL(event.request.url).pathname);
+  if (isScript) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(event.request);
+        if (response && response.ok && response.type === "basic") {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+        }
+        return response;
+      } catch (error) {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        throw error;
+      }
+    })());
     return;
   }
   event.respondWith(

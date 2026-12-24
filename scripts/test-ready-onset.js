@@ -1,5 +1,5 @@
 // 준비 정지 구간 탐지(detectReadyOnset) 단위 테스트.
-// index.html/www/index.html의 실제 함수를 추출해 합성 곡선으로 검증한다.
+// 배포본 www/index.html의 실제 함수를 추출해 합성 곡선으로 검증한다. (루트 index.html은 www로 보내는 안내 파일)
 const fs = require("fs");
 const path = require("path");
 
@@ -28,7 +28,7 @@ function curve(segments, dur = 60) {
   return samples;
 }
 
-for (const rel of ["index.html", path.join("www", "index.html")]) {
+for (const rel of [path.join("www", "index.html")]) {
   const html = fs.readFileSync(path.join(__dirname, "..", rel), "utf8");
   const detectReadyOnset = new Function(extract(html, "function detectReadyOnset(motionSamples") + "\nreturn detectReadyOnset;")();
 
