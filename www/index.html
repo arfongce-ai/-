@@ -3230,6 +3230,27 @@
   to { transform: translate3d(0, 0, 0); }
 }
       #segmentsSection:has(#segments:empty) { display: none; }
+
+      .app-footer-partner-logos {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(20px, 6vw, 56px);
+        height: clamp(72px, 18vw, 110px);
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: #ffffff;
+        box-sizing: border-box;
+      }
+      .app-footer-partner-logo {
+        display: block;
+        height: 100%;
+        background-image: url("./assets/partner-taekwondo-logos.png");
+        background-repeat: no-repeat;
+        background-size: auto 100%;
+      }
+      .app-footer-partner-logo--yongin { aspect-ratio: 1.09; background-position: 0% 50%; }
+      .app-footer-partner-logo--taigon { aspect-ratio: 0.51; background-position: 100% 50%; }
       .yongin-logo-link {
         position: relative;
         inset: auto;
@@ -4172,13 +4193,13 @@
             <span class="app-footer-marquee-copy">
               <span id="partnerBanner" class="app-footer-campaign-group"></span>
             <a class="app-footer-campaign yongin-logo-link" href="https://www.instagram.com/yongin_kr" target="_blank" rel="noopener" aria-label="용인대 국가대표태권도 인스타그램 @yongin_kr 새 창으로 열기">
-              <img class="app-footer-partners" src="./assets/partner-taekwondo-logos.png" alt="용인대 국가대표 태권도 및 Taigon 시범단 로고" loading="lazy" />
+              <span class="app-footer-partner-logos"><span class="app-footer-partner-logo app-footer-partner-logo--yongin"></span><span class="app-footer-partner-logo app-footer-partner-logo--taigon"></span></span>
             </a>
             </span>
             <span class="app-footer-marquee-copy" aria-hidden="true">
               <span id="partnerBannerClone" class="app-footer-campaign-group" aria-hidden="true"></span>
             <a class="app-footer-campaign yongin-logo-link" href="https://www.instagram.com/yongin_kr" target="_blank" rel="noopener" aria-hidden="true" tabindex="-1">
-              <img class="app-footer-partners" src="./assets/partner-taekwondo-logos.png" alt="" aria-hidden="true" loading="lazy" />
+              <span class="app-footer-partner-logos" aria-hidden="true"><span class="app-footer-partner-logo app-footer-partner-logo--yongin"></span><span class="app-footer-partner-logo app-footer-partner-logo--taigon"></span></span>
             </a>
             </span>
           </div>

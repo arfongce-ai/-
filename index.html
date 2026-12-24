@@ -1885,6 +1885,27 @@
         border-radius: 8px;
         background: #ffffff;
       }
+
+      .app-footer-partner-logos {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(20px, 6vw, 56px);
+        height: clamp(72px, 18vw, 110px);
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: #ffffff;
+        box-sizing: border-box;
+      }
+      .app-footer-partner-logo {
+        display: block;
+        height: 100%;
+        background-image: url("./assets/partner-taekwondo-logos.png");
+        background-repeat: no-repeat;
+        background-size: auto 100%;
+      }
+      .app-footer-partner-logo--yongin { aspect-ratio: 1.09; background-position: 0% 50%; }
+      .app-footer-partner-logo--taigon { aspect-ratio: 0.51; background-position: 100% 50%; }
       .yongin-logo-link {
         position: absolute;
         inset: 0 auto 0 0;
@@ -2444,7 +2465,7 @@
     <footer class="app-footer">
       <div class="app-footer-inner">
         <div class="app-footer-partner-block">
-          <img class="app-footer-partners" src="./assets/partner-taekwondo-logos.png" alt="용인대 국가대표 태권도 및 Taigon 시범단 로고" loading="lazy" />
+          <span class="app-footer-partner-logos" role="img" aria-label="용인대 국가대표 태권도 및 Taigon 시범단 로고"><span class="app-footer-partner-logo app-footer-partner-logo--yongin"></span><span class="app-footer-partner-logo app-footer-partner-logo--taigon"></span></span>
           <a class="yongin-logo-link" href="https://www.instagram.com/yongin_kr" target="_blank" rel="noopener" aria-label="용인대 국가대표태권도 인스타그램 @yongin_kr 새 창으로 열기">@yongin_kr</a>
         </div>
         <img class="app-footer-main-logo" src="./assets/momgagym-logo.jpg" alt="몸가짐운동센터 로고" loading="lazy" />
