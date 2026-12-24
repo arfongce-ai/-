@@ -720,12 +720,13 @@
         align-items: center;
       }
       .segment-edit button {
-        min-height: 32px;
+        min-height: 44px;
       }
       .segment strong { display: block; margin-bottom: 4px; }
       .segment span, .small {
         color: var(--muted);
-        font-size: 13px;
+        font-size: 14px;
+        line-height: 1.5;
       }
       .bars {
         display: grid;
@@ -1412,18 +1413,18 @@
         .segment-feedback-easy { font-size: 13px; }
         .segment .bars { display: none; }
         .segment-score { font-size: 16px; }
-        .segment-hint { font-size: 11px; }
+        .segment-hint { font-size: 12.5px; }
         section { padding: 14px; }
         section > h2 { font-size: 18px; }
-        .setup-copy { font-size: 13px; line-height: 1.45; }
+        .setup-copy { font-size: 14.5px; line-height: 1.5; }
         .mode-tabs { gap: 8px; }
         .mode-tab { min-height: 72px; padding: 10px; }
         .mode-tab strong { font-size: 16px; }
-        .mode-tab span { font-size: 11px; }
+        .mode-tab span { font-size: 12.5px; }
         .camera-view-row { gap: 8px; }
         .camera-view-tab { min-height: 78px; padding: 12px 12px 12px 13px; }
         .camera-view-tab strong { font-size: 15px; }
-        .camera-view-tab span { font-size: 11px; }
+        .camera-view-tab span { font-size: 12.5px; }
         .camera-view-tab .cv-cams { top: 9px; right: 10px; font-size: 10px; }
         .control-grid { grid-template-columns: 1fr; }
         .primary-actions { grid-template-columns: 1fr; }
@@ -2123,7 +2124,7 @@
       }
       .app-footer p {
         margin: 2px 0;
-        font-size: 11.5px;
+        font-size: 12.5px;
         line-height: 1.45;
         word-break: keep-all;
         overflow-wrap: anywhere;
@@ -2262,6 +2263,15 @@
         background: var(--brand-strong);
         color: #071715;
       }
+      .app-tab-desc { display: none; }
+      body[data-app-page="home"] .app-tab-desc {
+        display: block;
+        margin-top: 6px;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1.35;
+        opacity: .85;
+      }
       .app-panel { display: none; }
       .app-panel.active { display: block; }
       #homePanel {
@@ -2351,6 +2361,25 @@
       .capture-menu-btn:focus-visible,
       .capture-menu-btn:hover {
         background: rgba(255,255,255,.12);
+      }
+      .capture-more summary {
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+        padding: 0 14px;
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .capture-more { position: relative; z-index: 30; }
+      .capture-more[open] {
+        background: rgba(0, 0, 0, .88);
+        border-radius: 14px;
+        padding: 6px 10px 12px;
+      }
+      .capture-more .capture-overlay-toggles {
+        position: static !important;
+        margin-top: 8px;
       }
       .capture-mode-group {
         display: flex;
@@ -3270,7 +3299,7 @@
       @media (max-width: 760px) {
         .app-footer { padding-bottom: 104px; }
         .app-footer-inner { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
-        .app-footer p { font-size: 11px; line-height: 1.4; }
+        .app-footer p { font-size: 12.5px; line-height: 1.45; }
         .app-footer-partners { max-height: 56px; }
       }
       @media (prefers-reduced-motion: reduce) {
@@ -3355,7 +3384,7 @@
         color: var(--text);
       }
       .camera-view-tab strong { font-size: 15px; }
-      .camera-view-tab span { font-size: 11px; }
+      .camera-view-tab span { font-size: 12.5px; }
       .camera-view-tabs { margin-top: 10px; }
       /* 부모에 붙은 poomsae-tabs/mode-tabs의 grid를 무효화하고 두 줄(row)을 세로로 쌓는다 */
       .camera-view-tabs.poomsae-tabs,
@@ -3726,29 +3755,32 @@
       <section id="homePanel" class="app-panel active start-panel" aria-label="시작 화면">
       </section>
       <nav class="app-tabs" aria-label="주요 기능">
-        <button type="button" class="app-tab icon-action" data-app-tab="capture" aria-label="촬영 화면" title="촬영"><span class="ui-icon" aria-hidden="true">◉</span><span class="button-label">촬영</span></button>
-        <button type="button" class="app-tab icon-action" data-app-tab="analysis" aria-label="분석 화면" title="분석"><span class="ui-icon" aria-hidden="true">◎</span><span class="button-label">분석</span></button>
-        <button type="button" class="app-tab icon-action" data-app-tab="compare" aria-label="전후 비교 화면" title="비교"><span class="ui-icon" aria-hidden="true">◫</span><span class="button-label">비교</span></button>
+        <button type="button" class="app-tab icon-action" data-app-tab="capture" aria-label="촬영 화면" title="촬영"><span class="ui-icon" aria-hidden="true">◉</span><span class="button-label">촬영</span><small class="app-tab-desc">지금 찍어서 보기</small></button>
+        <button type="button" class="app-tab icon-action" data-app-tab="analysis" aria-label="분석 화면" title="분석"><span class="ui-icon" aria-hidden="true">◎</span><span class="button-label">분석</span><small class="app-tab-desc">찍어 둔 영상 넣기 · 처음이면 여기부터</small></button>
+        <button type="button" class="app-tab icon-action" data-app-tab="compare" aria-label="전후 비교 화면" title="비교"><span class="ui-icon" aria-hidden="true">◫</span><span class="button-label">비교</span><small class="app-tab-desc">지난번과 견주기</small></button>
       </nav>
       <section id="capturePanel" class="app-panel">
         <div class="capture-shell">
           <div>
             <div class="capture-topbar">
               <button type="button" id="captureBackBtn" class="capture-menu-btn">← 메뉴</button>
-              <div class="capture-mode-group" aria-label="촬영 화질">
-                <button type="button" class="capture-mode active" id="captureQualityStandard">보통 화질</button>
-                <button type="button" class="capture-mode" id="captureQualityHigh">선명한 화질(고화질)</button>
-              </div>
+              <details class="capture-more">
+                <summary>촬영 설정 더 보기</summary>
+                <div class="capture-mode-group" aria-label="촬영 화질">
+                  <button type="button" class="capture-mode active" id="captureQualityStandard">보통 화질</button>
+                  <button type="button" class="capture-mode" id="captureQualityHigh">선명한 화질(고화질)</button>
+                </div>
+                <div class="capture-overlay-toggles" aria-label="촬영 보조 표시">
+                  <button type="button" id="captureSkeletonToggle" class="capture-chip">몸뼈 그림(스켈레톤) 끄기</button>
+                  <button type="button" id="captureTrajectoryToggle" class="capture-chip">움직임 길(궤적) 끄기</button>
+                </div>
+              </details>
           </div>
           <div class="capture-stage">
             <div id="captureMediaFrame" class="capture-media-frame" data-media-orientation="portrait">
               <video id="capturePreview" autoplay muted playsinline></video>
               <canvas id="captureCanvas" class="capture-canvas"></canvas>
             </div>
-          <div class="capture-overlay-toggles" aria-label="촬영 보조 표시">
-            <button type="button" id="captureSkeletonToggle" class="capture-chip">몸뼈 그림(스켈레톤) 끄기</button>
-            <button type="button" id="captureTrajectoryToggle" class="capture-chip">움직임 길(궤적) 끄기</button>
-          </div>
           <div class="capture-pose-mode" aria-label="몸뼈 그림(스켈레톤) 인식 인원">
             <button type="button" id="captureSinglePose" class="capture-chip active">혼자 · 1명(개인전)</button>
             <button type="button" id="capturePairPose" class="capture-chip">둘이 · 2명(복식전)</button>
@@ -3788,13 +3820,12 @@
             <div class="program-guide-body">
               <p>품새 영상을 넣으면 준비자세와 첫 동작 시작점을 찾고, 영상을 공식 동작 순서대로 나누어 수련생과 지도자가 함께 확인할 수 있게 해주는 보조 도우미예요.</p>
               <ol class="program-guide-steps">
-                <li><strong>① 분석 방식을 골라요:</strong> 기본은 '수련 동작 분석'이에요. 경기 참고 기능은 필요한 경우에만 선택하세요.</li>
-                <li><strong>② 품새를 골라요:</strong> 내 급수(유급자·유품자·유단자)를 누르고, 연습한 품새를 골라요.</li>
-                <li><strong>③ 어떻게 찍었는지 골라요:</strong> 폰 몇 대로 찍었는지(정면 / 대각선 / 정면+측면 / 정면+측면+대각선)를 골라요.</li>
-                <li><strong>④ 영상을 넣어요:</strong> 폰을 옆으로 눕혀서(가로) 머리부터 발끝까지 다 나오게 찍은 영상을 넣어요.</li>
-                <li><strong>⑤ '분석 시작'을 눌러요:</strong> 다 될 때까지 화면을 끄지 말고 기다려요.</li>
-                <li><strong>⑥ 동작별 결과를 확인해요:</strong> 첫 동작 시작점과 각 동작의 시작·끝을 먼저 확인하고, 어긋난 구간은 바로잡아요.</li>
-                <li><strong>⑦ 홈 화면에 추가하면 편해요:</strong> 안드로이드는 브라우저 메뉴에서 '앱 설치/홈 화면에 추가', 아이폰·아이패드는 공유 버튼에서 '홈 화면에 추가'를 눌러요.</li>
+                <li><strong>1단계 · 분석 방법을 골라요:</strong> 기본은 '기본 분석'이에요. 경기 점수 참고는 필요한 경우에만 선택하세요.</li>
+                <li><strong>2단계 · 품새를 골라요:</strong> 내 급수(색띠·품띠·검은띠)를 누르고, 연습한 품새를 골라요.</li>
+                <li><strong>3단계 · 찍은 방향을 골라요:</strong> 정면이 가장 쉬워요. 폰을 여러 대 썼으면 '폰을 여러 대 썼어요'를 눌러 골라요.</li>
+                <li><strong>4단계 · 영상을 골라요:</strong> 폰을 옆으로 눕혀서(가로) 머리부터 발끝까지 다 나오게 찍은 영상을 넣고, '점수 보기'를 눌러요. 다 될 때까지 화면을 끄지 말고 기다려요.</li>
+                <li><strong>결과 확인:</strong> 동작별 카드에서 첫 동작 시작점과 각 동작의 시작·끝을 먼저 확인하고, 어긋난 구간은 바로잡아요.</li>
+                <li><strong>홈 화면에 추가하면 편해요:</strong> 안드로이드는 브라우저 메뉴에서 '앱 설치/홈 화면에 추가', 아이폰·아이패드는 공유 버튼에서 '홈 화면에 추가'를 눌러요.</li>
               </ol>
               <p class="small">잘 찍는 법: 폰은 가로로 · 온몸이 다 나오게 · 폰은 고정(흔들리지 않게) · 밝은 곳에서</p>
               <p class="small">정확한 동작이 궁금하면 <strong><a href="https://www.youtube.com/playlist?list=PLSFr5pEwo7gRNGXHlU-ZVxzha5A0c_M3i" target="_blank" rel="noopener">국기원 공식 유튜브 품새 영상</a></strong>(34편)이나 세계태권도연맹(WT) 공식 영상, 국기원 태권도 교과서를 참고하세요. 이 앱의 평가 기준은 국기원·WT 공식 기준을 따릅니다.</p>
@@ -3963,7 +3994,7 @@
               <summary>영상은 이 기기 밖으로 나가지 않아요 · 개인정보 안내</summary>
               <div class="advanced-fold-body privacy-body">
                 <p class="small">분석은 이 기기 안에서만 합니다. <b>영상과 사진은 서버로 보내지 않습니다.</b></p>
-                <p class="small">동의하면 앱을 더 정확하게 만들기 위해 점수, 동작별 구간 경계 비율·상대시간, 관절각 요약, 감지율·판정 보류 같은 <b>숫자 기록만</b> 이름·파일명 없이 보냅니다. 모인 숫자는 표본이 적으면 공개하지 않고, 기준을 자동으로 바꾸는 데 쓰지 않아요(선생님 검수 후에만 반영). 동의하지 않으면 이 기기에만 저장합니다.</p>
+                <p class="small">동의하면 앱을 더 정확하게 만들기 위해 점수, 동작별 구간 경계 비율·상대시간, 관절각 요약, 몸 인식 비율·판정 보류 같은 <b>숫자 기록만</b> 이름·파일명 없이 보냅니다. 모인 숫자는 표본이 적으면 공개하지 않고, 기준을 자동으로 바꾸는 데 쓰지 않아요(선생님 검수 후에만 반영). 동의하지 않으면 이 기기에만 저장합니다.</p>
                 <label class="privacy-toggle" for="cloudShareToggle"><input type="checkbox" id="cloudShareToggle" /> 동의해요 · 익명 숫자 기록 보내기</label>
                 <p class="small">기본은 꺼짐이에요. 본인(14세 미만은 보호자)이 동의할 때만 켜 주세요. 영상·사진·이름·파일명은 보내지 않아요.</p>
                 <p class="small" id="cloudShareStatus" role="status"></p>
@@ -3972,12 +4003,12 @@
               </div>
             </details>
             <details class="advanced-fold" id="teacherFold">
-              <summary>선생님용 · 정확도 기록 보기</summary>
+              <summary>선생님용 · 분석 기록(기기 안) 보기</summary>
               <div class="advanced-fold-body">
-                <p class="small" id="accuracyMetricSummary">아직 이 기기에 정확도 기록이 없어요. 점수를 보면 품새·감지율·판정 보류 수 같은 숫자만 이 기기에 쌓여요.</p>
+                <p class="small" id="accuracyMetricSummary">아직 이 기기에 분석 기록이 없어요. 점수를 보면 품새·몸 인식 비율·판정 보류 수 같은 숫자만 이 기기에 쌓여요.</p>
                 <p class="small">영상·이름·파일명은 기록하지 않아요. 이 기록만으로 점수나 동작명을 자동으로 바꾸지 않아요. 선생님이 확인한 뒤에만 개선에 써요.</p>
                 <p class="small" id="sessionMetricStatus">자동 수집: 동의가 꺼져 있으면 세션 숫자 기록을 보내지 않아요.</p>
-                <button type="button" class="secondary" id="exportAccuracyMetricBtn">정확도 기록 파일(JSON) 저장</button>
+                <button type="button" class="secondary" id="exportAccuracyMetricBtn">분석 기록 파일(JSON) 저장</button>
               </div>
             </details>
             <details class="advanced-fold" id="sensitivityFold">
@@ -3991,6 +4022,7 @@
                 </select>
               </div>
             </details>
+            <p class="small">선생님용·고급 설정은 눌러서 펼칠 때만 보여요. 보통은 그대로 두고 아래 버튼을 누르면 돼요.</p>
             <div class="field-label analyze-label">준비됐어요!</div>
             <div class="primary-actions">
               <button id="analyzeBtn" class="icon-action" disabled aria-label="점수 보기(분석 시작)" title="점수 보기(분석 시작)"><span class="ui-icon" aria-hidden="true">▶</span><span class="button-label">점수 보기</span></button>
@@ -4068,7 +4100,7 @@
           <div class="metrics">
             <div class="metric"><strong>길이</strong><span id="durationText">-</span></div>
             <div class="metric"><strong>해상도</strong><span id="resolutionText">-</span></div>
-            <div class="metric"><strong>Pose 감지율</strong><span id="detectRateText">-</span></div>
+            <div class="metric"><strong>몸 인식 비율</strong><span id="detectRateText">-</span></div>
             <div class="metric"><strong>동작별 확인</strong><span id="powerScoreText">-</span></div>
           </div>
           <div style="margin-top: 16px;">
@@ -4214,7 +4246,7 @@
         <div class="app-footer-copy">
           <p>제작: 울산 몸가짐운동센터</p>
           <p>제작자: <a href="https://blog.naver.com/posture_gym/222560486461" target="_blank" rel="noopener">김동규 센터장</a></p>
-          <p>인스타그램: <a href="https://www.instagram.com/posture_gym_official" target="_blank" rel="noopener">@posture_gym_official</a></p>
+          <p>인스타그램: <a href="https://www.instagram.com/ulsan_momgagym_official" target="_blank" rel="noopener">@ulsan_momgagym_official</a></p>
           <p>블로그: <a href="https://blog.naver.com/posture_gym" target="_blank" rel="noopener">blog.naver.com/posture_gym</a></p>
           <p>문의: <a href="tel:050713660466">0507-1366-0466</a></p>
           <p><button type="button" id="footerThemeToggle" class="footer-theme-toggle">화면 밝게/어둡게</button></p>
@@ -4495,8 +4527,8 @@
         if (!el) return;
         const summary = accuracyMetricSummary();
         el.textContent = summary.count
-          ? `이 기기 기록 ${summary.count}건 · 평균 감지율 ${Math.round(summary.average_detection_rate * 100)}% · 평균 신뢰도 ${Math.round(summary.average_analysis_confidence * 100)}% · 판정 보류 비율 ${Math.round(summary.average_hold_rate * 100)}%`
-          : "아직 이 기기에 정확도 기록이 없어요. 점수를 보면 품새·감지율·판정 보류 수 같은 숫자만 이 기기에 쌓여요.";
+          ? `이 기기 기록 ${summary.count}건 · 평균 몸 인식 비율 ${Math.round(summary.average_detection_rate * 100)}% · 평균 신뢰도 ${Math.round(summary.average_analysis_confidence * 100)}% · 판정 보류 비율 ${Math.round(summary.average_hold_rate * 100)}%`
+          : "아직 이 기기에 분석 기록이 없어요. 점수를 보면 품새·몸 인식 비율·판정 보류 수 같은 숫자만 이 기기에 쌓여요.";
       }
       // 예전 버전이 대기열에 남긴 기록에서도 파일명(학생 이름·나이가 들어갈 수 있음)을 빼고 보낸다.
       function sanitizeCloudPayload(collection, payload) {
@@ -4538,7 +4570,7 @@
         const enabled = cloudSharingEnabled();
         const sessionStatus = document.getElementById("sessionMetricStatus");
         if (sessionStatus) sessionStatus.textContent = enabled
-          ? "자동 수집 켜짐: 분석할 때마다 익명 세션 숫자 1건(경계 비율·관절각 요약·감지율·판정 보류)을 보냅니다. 집계는 표본 10건 미만 셀을 공개하지 않고, 기준 반영은 선생님 검수(골든셋) 후에만 해요."
+          ? "자동 수집 켜짐: 분석할 때마다 익명 세션 숫자 1건(경계 비율·관절각 요약·몸 인식 비율·판정 보류)을 보냅니다. 집계는 표본 10건 미만 셀을 공개하지 않고, 기준 반영은 선생님 검수(골든셋) 후에만 해요."
           : "자동 수집: 동의가 꺼져 있으면 세션 숫자 기록을 보내지 않아요.";
         const toggle = document.getElementById("cloudShareToggle");
         const status = document.getElementById("cloudShareStatus");
@@ -10305,7 +10337,7 @@ function applyBannerToDom(config) {
           const reviewedTotal = locations.reduce((n, l) => n + l.total, 0);
           const overallAccuracy = reviewedTotal > 0 ? Math.round((confirmTotal / reviewedTotal) * 100) : null;
           if (statusEl) {
-            statusEl.textContent = `분석 데이터 ${learningRecords.length}건 · 보정 ${records.length}건(확인 ${confirmTotal}·수정 ${reviewedTotal - confirmTotal}) · 전체 정확도 ${overallAccuracy != null ? overallAccuracy + "%" : "-"} · 품새 ${Object.keys(byPoomsae).length}개 · 제안 ${suggestions.length}건 · 적용 중 ${Object.keys(activeBias).length}건`;
+            statusEl.textContent = `분석 데이터 ${learningRecords.length}건 · 보정 ${records.length}건(확인 ${confirmTotal}·수정 ${reviewedTotal - confirmTotal}) · 확인 일치율 ${overallAccuracy != null ? overallAccuracy + "%" : "-"} · 품새 ${Object.keys(byPoomsae).length}개 · 제안 ${suggestions.length}건 · 적용 중 ${Object.keys(activeBias).length}건`;
           }
           if (bodyEl) {
             const accBadge = (l) => {
@@ -11700,7 +11732,7 @@ function applyBannerToDom(config) {
             ${scoreMetric}
             ${trainingMode === "competition" ? `<div class="metric"><strong>경기 구분</strong><span>${escapeHtml(eventProfile.label)}</span></div>` : ""}
             ${eventDataMetric}
-            <div class="metric"><strong>Pose 감지율</strong><span>${Math.round(latestReport.summary.detection_rate * 100)}%</span></div>
+            <div class="metric"><strong>몸 인식 비율</strong><span>${Math.round(latestReport.summary.detection_rate * 100)}%</span></div>
             <div class="metric"><strong>분석 신뢰도</strong><span>카메라 ${reliability.camera_count}대 · ${Math.round(reliability.analysis_confidence * 100)}%</span></div>
             ${trainingMode === "competition" ? `<div class="metric"><strong>학습 데이터 품질</strong><span>${dataQuality.quality_level === "high" ? "높음" : dataQuality.quality_level === "medium" ? "보통" : "낮음"} · 인식 ${Math.round(dataQuality.recognition_rate * 100)}%${dataQuality.usable_for_learning ? " · 학습 후보" : " · 추가 촬영 권장"}</span></div>` : ""}
             <div class="metric"><strong>학습 전송 상태</strong><span id="reportCloudSyncStatus" role="status">${escapeHtml(document.getElementById("cloudSyncStatus")?.textContent || "저장 상태 확인 중")}</span></div>
@@ -11860,7 +11892,7 @@ function applyBannerToDom(config) {
         lines.push(`길이: ${latestReport.video.duration_seconds}초`);
         if (trainingMode !== "exam") lines.push(`${(latestReport.competition_event || activeCompetitionEventProfile()).score_label}: ${latestReport.summary.competition_score_10} / 10.0`);
         else lines.push("분석 중심: 첫 동작 시작점과 동작별 구간 확인 및 수정");
-        lines.push(`Pose 감지율: ${Math.round(latestReport.summary.detection_rate * 100)}%`);
+        lines.push(`몸 인식 비율: ${Math.round(latestReport.summary.detection_rate * 100)}% (몸이 화면에서 인식된 비율이며 채점 정확도가 아닙니다)`);
         if (latestReport.analysis_reliability) {
           lines.push(`분석 신뢰도: 카메라 ${latestReport.analysis_reliability.camera_count}대 · ${Math.round(latestReport.analysis_reliability.analysis_confidence * 100)}% (${latestReport.analysis_reliability.label})`);
         }
@@ -12063,7 +12095,7 @@ function applyBannerToDom(config) {
         text("분석 대상", 110, 342, 30, "#111827", "800");
         metric("품새", poomsaeName, 110, 395, 270);
         metric(trainingMode === "exam" ? "분석 중심" : activeCompetitionEventProfile().score_label, trainingMode === "exam" ? "동작별 확인" : `${avg} / 10.0`, 410, 395, 270);
-        metric("Pose 감지율", `${detectRate}%`, 710, 395, 270);
+        metric("몸 인식 비율", `${detectRate}%`, 710, 395, 270);
         metric("구간 수", latestReport.segments.length, 1010, 395, 270);
 
         rr(70, 590, 1260, 340, 18, "#ffffff", "#d9dee8");

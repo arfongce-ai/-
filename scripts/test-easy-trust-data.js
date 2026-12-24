@@ -20,7 +20,7 @@ check(html.includes("교본 참고 자세") || html.includes("교본 자세 일�
 check(!html.includes("교본 기반"), "교본 기반 표현 없음");
 check(html.includes("판정 보류"), "판정 보류 유지");
 // 쉬운말 + 전문용어 병기, 큰 버튼
-for (const label of ["점수 보기", "결과지", "몸뼈 그림(스켈레톤)", "색띠(유급자)", "검은띠(유단자)", "선생님용 · 정확도 기록 보기"]) {
+for (const label of ["점수 보기", "결과지", "몸뼈 그림(스켈레톤)", "색띠(유급자)", "검은띠(유단자)", "선생님용 · 분석 기록(기기 안) 보기"]) {
   check(html.includes(label), `쉬운말: ${label}`);
 }
 check(html.includes("#teacherFold button { width: 100%; min-height: 52px"), "선생님용 큰 버튼");
