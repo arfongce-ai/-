@@ -7316,9 +7316,13 @@
       function scheduleDecodeReadinessCheck(file) {
         const checkedFile = file;
         const key = checkedFile ? `${checkedFile.name}|${checkedFile.size}` : "";
-        setTimeout(() => {
+        setTimeout(async () => {
           if (!checkedFile || selectedFile !== checkedFile || videoDecodeReady(video) || lastHevcWarnKey === key) return;
-          setProgress(0, "영상의 첫 프레임을 해석하지 못했습니다. H.264(MP4) 형식으로 변환한 뒤 다시 시도하세요.");
+          const isHevc = await fileLooksHevc(checkedFile).catch(() => false);
+          if (selectedFile !== checkedFile || videoDecodeReady(video)) return;
+          setProgress(0, isHevc
+            ? "이 영상은 HEVC 형식이라 이 브라우저에서 분석할 수 없어요. H.264 영상으로 바꾼 후 다시 선택해 주세요."
+            : "영상의 첫 프레임을 해석하지 못했습니다. 다시 선택하거나 다른 브라우저(아이폰 사파리, 삼성 인터넷)에서 시도해 주세요.");
           renderReport([
             { type: "bad", text: "영상 길이는 읽었지만 실제 화면 프레임과 해상도를 확인하지 못해 분석을 시작할 수 없습니다." },
             { type: "caution", text: "카메라의 높은 호환성/H.264 설정으로 촬영하거나 H.264 MP4로 변환한 뒤 다시 선택해 주세요." }

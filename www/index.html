@@ -11582,9 +11582,19 @@ function applyBannerToDom(config) {
         const samples = [];
         for (const t of points) {
           if (selectedFile !== checkedFile) return; // 그 사이 파일이 바뀌면 결과 오염 방지를 위해 중단.
-          const ok = await seekOnce(video, t);
+          // 탐색이 느린 기기 오탐 방지: 3초 실패 시 6초로 1회 재시도한다(2026-12-24 HEVC 점검 개선).
+          let ok = await seekOnce(video, t);
+          if (!ok) ok = await seekOnce(video, t, 6000);
           samples.push(ok ? await captureStableFrame(video) : null);
           if (selectedFile !== checkedFile) return;
+        }
+        // 두 지점이 같아 보여도 정지 장면일 수 있어, 중간 지점(55%)을 추가 확인한다.
+        if (samples[0] != null && samples[1] != null && framesLookIdentical(samples[0], samples[1])) {
+          let okMid = await seekOnce(video, video.duration * 0.55);
+          if (!okMid) okMid = await seekOnce(video, video.duration * 0.55, 6000);
+          const mid = okMid ? await captureStableFrame(video) : null;
+          if (selectedFile !== checkedFile) return;
+          if (mid != null && !framesLookIdentical(samples[0], mid)) samples[1] = mid;
         }
         try { video.currentTime = 0; } catch (error) { /* noop */ }
         // 위 seek들(그리고 이 마지막 복귀)로 인해 video.readyState가 일시적으로 낮아져 있을 수 있다.
@@ -11603,10 +11613,17 @@ function applyBannerToDom(config) {
         const stuck = samples[0] != null && samples[1] != null && framesLookIdentical(samples[0], samples[1]);
         if (failedSeeks > 0 || stuck) {
           seekProbeOk = false;
-          setProgress(0, "이 영상은 HEVC 형식이라 분석할 수 없어요. H.264 영상으로 바꾼 후 다시 선택해 주세요.");
+          // 코덱을 실측해 안내를 분기한다. 탐색 실패만으로 HEVC라고 단정하지 않는다(2026-12-24).
+          const isHevc = await fileLooksHevc(checkedFile).catch(() => false);
+          if (selectedFile !== checkedFile) return;
+          setProgress(0, isHevc
+            ? "이 영상은 HEVC 형식이라 이 브라우저에서 분석할 수 없어요. H.264 영상으로 바꾼 후 다시 선택해 주세요."
+            : "영상 탐색 확인에 실패했어요. 영상을 다시 선택하거나 다른 브라우저에서 시도해 주세요.");
           renderReport([
             { type: "bad", text: "이 영상은 초반 프레임은 해석했지만 중~후반부 탐색에서 프레임이 멈추거나 실패했습니다. 이대로 분석하면 동작이 영상 앞부분에 몰리거나 실행할 때마다 결과가 달라질 수 있어 분석 버튼을 비활성화했습니다." },
-            { type: "caution", text: "변환 방법: PC는 Clipchamp 또는 HandBrake에서 H.264 MP4로 내보내세요. 아이폰은 설정 → 카메라 → 포맷 → 높은 호환성을 선택하고, 안드로이드는 카메라 설정에서 고효율 동영상(HEVC)을 끄면 다음 촬영부터 H.264로 저장됩니다." }
+            { type: "caution", text: isHevc
+              ? "같은 영상을 아이폰 사파리나 삼성 인터넷에서 열면 분석될 수 있어요. 변환 방법: PC는 Clipchamp 또는 HandBrake에서 H.264 MP4로 내보내세요. 아이폰은 설정 → 카메라 → 포맷 → 높은 호환성을 선택하고, 안드로이드는 카메라 설정에서 고효율 동영상(HEVC)을 끄면 다음 촬영부터 H.264로 저장됩니다."
+              : "탐색이 느려 확인에 실패했을 수 있어요. 같은 영상을 다시 선택하거나, 아이폰 사파리·삼성 인터넷 등 다른 브라우저에서 열어 보세요. 계속 안 되면 H.264(MP4)로 변환해 다시 시도해 주세요." }
           ]);
         } else {
           // 점검을 통과한 경우: loadeddata에서 띄운 "확인하는 중입니다" 문구를 그대로 두면,
