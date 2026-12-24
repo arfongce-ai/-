@@ -4344,6 +4344,7 @@
           flushPendingCloudCorrections(); // 오프라인 때 쌓인 기록을 연결 즉시 재전송.
           flushPendingCloudReports();
           flushPendingCompareReports();
+          flushPendingSessionMetrics();
           initPartnerBanner(); // 공개 화면은 캐시(7일)가 없거나 만료됐을 때만 Firestore를 1회 읽는다.
         } catch (e) {
           _fbReady = false; // 조용히 실패. 로컬 기록은 계속 동작.
