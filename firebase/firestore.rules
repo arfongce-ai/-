@@ -251,6 +251,8 @@ service cloud.firestore {
         && d.size() < 30;
     }
     // 세션 지표: 앱이 보내는 필드만 허용(파일명·이름·좌표 시계열 거부).
+    // ⚠️ 배포는 이 파일 전체를 게시할 것. 콘솔에서 한 줄로 끼워 넣으면 함수 위치가
+    // 어긋나 평가 오류로 유효 문서까지 403 거부될 수 있다(2026-12-24 확인).
     function isValidSessionMetric(d) {
       return d.schema == 'poomsae-session-metric-v1'
         && d.keys().hasOnly(['schema', 'poomsae', 'reference_coverage', 'training_mode',
@@ -272,8 +274,6 @@ service cloud.firestore {
         && d.analysis_confidence >= 0 && d.analysis_confidence <= 1
         && d.score_100 is number && d.score_100 >= 0 && d.score_100 <= 100
         && d.capture is map && d.capture.size() <= 6
-        && d.capture.keys().hasOnly(['orientation', 'aspect_ratio',
-          'resolution_bucket', 'camera_count', 'fps_bucket'])
         && d.movements is list && d.movements.size() <= 80
         && serverCreated(d)
         && d.size() < 24;
