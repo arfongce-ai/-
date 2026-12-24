@@ -3938,7 +3938,7 @@
               <summary>영상은 이 기기 밖으로 나가지 않아요 · 개인정보 안내</summary>
               <div class="advanced-fold-body privacy-body">
                 <p class="small">분석은 이 기기 안에서만 합니다. <b>영상과 사진은 서버로 보내지 않습니다.</b></p>
-                <p class="small">동의하면 앱을 더 정확하게 만들기 위해 점수, 동작 구간 시간, 직접 고친 경계 같은 <b>숫자 기록만</b> 이름·파일명 없이 보냅니다. 동의하지 않으면 이 기기에만 저장합니다.</p>
+                <p class="small">동의하면 앱을 더 정확하게 만들기 위해 점수, 동작별 구간 경계 비율·상대시간, 관절각 요약, 감지율·판정 보류 같은 <b>숫자 기록만</b> 이름·파일명 없이 보냅니다. 모인 숫자는 표본이 적으면 공개하지 않고, 기준을 자동으로 바꾸는 데 쓰지 않아요(선생님 검수 후에만 반영). 동의하지 않으면 이 기기에만 저장합니다.</p>
                 <label class="privacy-toggle" for="cloudShareToggle"><input type="checkbox" id="cloudShareToggle" /> 동의해요 · 익명 숫자 기록 보내기</label>
                 <p class="small">기본은 꺼짐이에요. 본인(14세 미만은 보호자)이 동의할 때만 켜 주세요. 영상·사진·이름·파일명은 보내지 않아요.</p>
                 <p class="small" id="cloudShareStatus" role="status"></p>
@@ -3951,6 +3951,7 @@
               <div class="advanced-fold-body">
                 <p class="small" id="accuracyMetricSummary">아직 이 기기에 정확도 기록이 없어요. 점수를 보면 품새·감지율·판정 보류 수 같은 숫자만 이 기기에 쌓여요.</p>
                 <p class="small">영상·이름·파일명은 기록하지 않아요. 이 기록만으로 점수나 동작명을 자동으로 바꾸지 않아요. 선생님이 확인한 뒤에만 개선에 써요.</p>
+                <p class="small" id="sessionMetricStatus">자동 수집: 동의가 꺼져 있으면 세션 숫자 기록을 보내지 않아요.</p>
                 <button type="button" class="secondary" id="exportAccuracyMetricBtn">정확도 기록 파일(JSON) 저장</button>
               </div>
             </details>
@@ -4396,6 +4397,8 @@
       const LOCAL_EVENT_REPORT_HISTORY_MAX = 150;
       const CLOUD_COMPARE_REPORT_QUEUE_KEY = "poomsae_cloud_compare_report_queue_v1";
       const CLOUD_COMPARE_REPORT_QUEUE_MAX = 80;
+      const CLOUD_SESSION_METRIC_QUEUE_KEY = "poomsae_cloud_session_metric_queue_v1";
+      const CLOUD_SESSION_METRIC_QUEUE_MAX = 40;
       // ── 개인정보: 클라우드로 보내는 범위와 끄기 ──
       // 영상·사진은 기기 밖으로 보내지 않는다. 보내는 것은 점수·구간 시간 같은 숫자(이름·파일명 없음)뿐이다.
       // 사용자가 끄면 새 기록을 보내지 않고, 아직 보내지 않은 대기 기록도 지운다.
@@ -4473,6 +4476,12 @@
       function sanitizeCloudPayload(collection, payload) {
         const clean = { ...(payload || {}) };
         delete clean.file;
+        if (collection === "session_metrics") {
+          // 세션 지표는 숫자 요약만 허용한다(구버전 대기 기록 방어).
+          delete clean.name;
+          delete clean.frame_samples;
+          delete clean.landmarks;
+        }
         if (collection === "compare_reports") {
           delete clean.before_file;
           delete clean.after_file;
@@ -4498,8 +4507,13 @@
       const correctionCloudQueue = createAppCloudQueue(CLOUD_CORRECTION_QUEUE_KEY, "corrections", CLOUD_CORRECTION_QUEUE_MAX);
       const learningCloudQueue = createAppCloudQueue(CLOUD_REPORT_QUEUE_KEY, "learning_reports", CLOUD_REPORT_QUEUE_MAX);
       const compareCloudQueue = createAppCloudQueue(CLOUD_COMPARE_REPORT_QUEUE_KEY, "compare_reports", CLOUD_COMPARE_REPORT_QUEUE_MAX);
+      const sessionMetricCloudQueue = createAppCloudQueue(CLOUD_SESSION_METRIC_QUEUE_KEY, "session_metrics", CLOUD_SESSION_METRIC_QUEUE_MAX);
       function updateCloudShareUi() {
         const enabled = cloudSharingEnabled();
+        const sessionStatus = document.getElementById("sessionMetricStatus");
+        if (sessionStatus) sessionStatus.textContent = enabled
+          ? "자동 수집 켜짐: 분석할 때마다 익명 세션 숫자 1건(경계 비율·관절각 요약·감지율·판정 보류)을 보냅니다. 집계는 표본 10건 미만 셀을 공개하지 않고, 기준 반영은 선생님 검수(골든셋) 후에만 해요."
+          : "자동 수집: 동의가 꺼져 있으면 세션 숫자 기록을 보내지 않아요.";
         const toggle = document.getElementById("cloudShareToggle");
         const status = document.getElementById("cloudShareStatus");
         if (toggle) toggle.checked = enabled;
@@ -4513,6 +4527,7 @@
           correctionCloudQueue.clear();
           learningCloudQueue.clear();
           compareCloudQueue.clear();
+          sessionMetricCloudQueue.clear();
         }
         updateCloudShareUi();
         updateCloudSyncStatus();
@@ -4531,6 +4546,7 @@
         correctionCloudQueue.clear();
         learningCloudQueue.clear();
         compareCloudQueue.clear();
+        sessionMetricCloudQueue.clear();
         stableAnalysisCache.clear();
         analysisReportByFileKey.clear();
         _localBoundaryBias = {};
@@ -4885,6 +4901,105 @@
         await flushPendingCloudReports();
         return !learningCloudQueue.has(id);
       }
+      // ── 자동 수집 세션 지표 (동의 시에만, 세션 1건) ──
+      // docs/session-metrics-pipeline.md 참조. 영상·사진·이름·파일명·프레임별
+      // 좌표 시계열은 보내지 않는다. 경계 비율/상대시간(0.1초), 관절각 요약
+      // (5도 양자화), 감지율·신뢰도·판정 보류, 촬영 조건 구간값만 보낸다.
+      // 이 데이터만으로 기준을 자동 변경하지 않는다(후보+사람 승인+골든셋).
+      function quantizeAngleDeg(value) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return null;
+        return Math.max(0, Math.min(360, Math.round(n / 5) * 5));
+      }
+      function maxQuantizedAngle(values) {
+        const nums = values.map(Number).filter(Number.isFinite);
+        return nums.length ? quantizeAngleDeg(Math.max(...nums)) : null;
+      }
+      function resolutionBucket(width, height) {
+        const longSide = Math.max(Number(width) || 0, Number(height) || 0);
+        if (!longSide) return "unknown";
+        if (longSide <= 960) return "sd";
+        if (longSide <= 1600) return "hd";
+        if (longSide <= 2560) return "fhd";
+        return "uhd";
+      }
+      function fpsBucket(report) {
+        const cs = report.capture_session;
+        const sampled = Number(cs?.sampled_frames) || 0;
+        const durationMs = Number(cs?.duration_ms) || 0;
+        if (!sampled || !durationMs) return "unknown";
+        const fps = sampled / (durationMs / 1000);
+        if (fps < 20) return "under_20";
+        if (fps < 45) return "20_44";
+        if (fps < 90) return "45_89";
+        return "90_plus";
+      }
+      function buildSessionMetric(report) {
+        if (!report || typeof report !== "object") return null;
+        const segments = Array.isArray(report.segments) ? report.segments : [];
+        const duration = Number(report.video?.duration_seconds) || 0;
+        const holdCount = segments.filter((segment) => String(segment.label || "").includes("판정 보류")).length;
+        const ratio = (seconds) => duration > 0 && Number.isFinite(Number(seconds))
+          ? Number(Math.max(0, Math.min(1, Number(seconds) / duration)).toFixed(3))
+          : null;
+        const relSeconds = (seconds) => Number.isFinite(Number(seconds))
+          ? Math.round(Number(seconds) * 10) / 10
+          : null;
+        const mode = String(report.training_mode || "");
+        return {
+          schema: "poomsae-session-metric-v1",
+          poomsae: String(report.poomsae?.id || "").slice(0, 80),
+          reference_coverage: referenceCoverageFor(String(report.poomsae?.id || "")).level,
+          training_mode: mode === "exam" || mode === "competition" ? mode : "other",
+          expected_athletes: Math.max(1, Math.min(3, Math.round(Number(report.event_data_quality?.expected_athletes) || 1))),
+          duration_bucket_s: Math.floor(duration / 10) * 10,
+          segment_count: segments.length,
+          hold_count: holdCount,
+          hold_rate: segments.length ? Number((holdCount / segments.length).toFixed(3)) : 0,
+          detection_rate: Number(Math.max(0, Math.min(1, Number(report.summary?.detection_rate) || 0)).toFixed(3)),
+          analysis_confidence: Number(Math.max(0, Math.min(1, Number(report.analysis_reliability?.analysis_confidence) || 0)).toFixed(3)),
+          score_100: Math.max(0, Math.min(100, Math.round(Number(report.summary?.score_100) || 0))),
+          capture: {
+            orientation: String(report.video?.orientation || report.camera_view?.orientation || "unknown").slice(0, 20),
+            aspect_ratio: String(report.video?.aspect_ratio || report.camera_view?.aspect_ratio || "unknown").slice(0, 10),
+            resolution_bucket: resolutionBucket(report.video?.width, report.video?.height),
+            camera_count: Math.max(1, Math.min(3, Math.round(Number(report.analysis_reliability?.camera_count) || 1))),
+            fps_bucket: fpsBucket(report)
+          },
+          movements: segments.slice(0, 80).map((segment) => ({
+            segment: Math.max(1, Math.round(Number(segment.order) || 1)),
+            boundary_start_ratio: ratio(segment.startTime),
+            boundary_end_ratio: ratio(segment.endTime),
+            start_rel_s: relSeconds(segment.startTime),
+            end_rel_s: relSeconds(segment.endTime),
+            detected: segment.detected === true,
+            hold: String(segment.label || "").includes("판정 보류"),
+            detection_rate: Number((Number(segment.detectionRate) || 0).toFixed(3)),
+            movement_confidence: Number((Number(segment.movementConfidence) || 0).toFixed(3)),
+            straight_arm_deg: quantizeAngleDeg(segment.jointAngle?.straightArm),
+            front_knee_deg: quantizeAngleDeg(segment.jointAngle?.frontStanceKnee),
+            elbow_rom_deg: maxQuantizedAngle([segment.jointAngle?.leftElbowRom, segment.jointAngle?.rightElbowRom]),
+            knee_rom_deg: maxQuantizedAngle([segment.jointAngle?.leftKneeRom, segment.jointAngle?.rightKneeRom]),
+            shoulder_rom_deg: maxQuantizedAngle([segment.jointAngle?.leftShoulderRom, segment.jointAngle?.rightShoulderRom]),
+            hip_rom_deg: maxQuantizedAngle([segment.jointAngle?.leftHipRom, segment.jointAngle?.rightHipRom])
+          }))
+        };
+      }
+      function queueSessionMetricForCloud(report) {
+        if (!cloudSharingEnabled()) return null;
+        const metric = buildSessionMetric(report);
+        if (!metric || !metric.poomsae || !metric.segment_count) return null;
+        return sessionMetricCloudQueue.enqueue(metric);
+      }
+      async function flushPendingSessionMetrics() {
+        return sessionMetricCloudQueue.flush();
+      }
+      async function sendSessionMetricToCloud(report) {
+        const id = queueSessionMetricForCloud(report);
+        if (!id) return false;
+        await flushPendingSessionMetrics();
+        return !sessionMetricCloudQueue.has(id);
+      }
       function loadPendingCompareReports() {
         return compareCloudQueue.pending();
       }
@@ -4920,7 +5035,7 @@
       function updateCloudSyncStatus() {
         const element = document.getElementById("cloudSyncStatus");
         if (!element) return;
-        const states = [correctionCloudQueue.status(), learningCloudQueue.status(), compareCloudQueue.status()];
+        const states = [correctionCloudQueue.status(), learningCloudQueue.status(), compareCloudQueue.status(), sessionMetricCloudQueue.status()];
         const pending = states.reduce((sum, state) => sum + state.pending, 0);
         const error = states.find((state) => state.lastError)?.lastError;
         const memoryOnly = states.some((state) => !state.durable);
@@ -4943,6 +5058,7 @@
         flushPendingCloudCorrections();
         flushPendingCloudReports();
         flushPendingCompareReports();
+        flushPendingSessionMetrics();
         updateCloudSyncStatus();
       }
       window.addEventListener("online", retryCloudSync);
@@ -16372,6 +16488,7 @@ function applyBannerToDom(config) {
           if (trainingMode === "competition" && competitionEvent === "individual") saveIndividualReportLocally(latestReport);
           recordAccuracyMetric(latestReport);
           sendLearningReportToCloud(latestReport);
+          sendSessionMetricToCloud(latestReport);
           setTimeout(showAnalysisReviewReminder, 0);
         }
         // 수동 조정용 캐시 저장: 경계/모션/프레임을 보존해 재추출 없이 구간 재계산.
