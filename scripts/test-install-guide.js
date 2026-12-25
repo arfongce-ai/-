@@ -28,7 +28,7 @@ check("아이패드 데스크톱 UA 감지", detectWith("Mozilla/5.0 (Macintosh;
 check("안드로이드 감지", detectWith("Mozilla/5.0 (Linux; Android 14; SM-S918N)") === "android");
 check("PC 감지", detectWith("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Win32", 0) === "pc");
 
-check("다시 보지 않기 저장 키", html.includes("poomsae_install_guide_pref_v1"));
+check("다시 보지 않기 저장 키", html.includes("poomsae_install_guide_pref_v2"));
 check("standalone 미표시 조건", html.includes("isStandaloneApp()") && html.includes("display-mode: standalone"));
 check("도움말 다시 보기 버튼", html.includes('id="installGuideOpenBtn"') && html.includes("사용·설치 방법 다시 보기"));
 check("PC·안드로이드·아이폰 단계", html.includes("주소창 오른쪽의") && html.includes("점 3개 메뉴") && html.includes("홈 화면에 추가"));

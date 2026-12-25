@@ -1,5 +1,5 @@
 // 배포할 때마다 버전을 올린다. 옛 캐시는 activate에서 지워진다.
-const CACHE_NAME = "poomsae-training-finish-evidence-v11";
+const CACHE_NAME = "poomsae-training-finish-evidence-v12";
 const APP_URL = "./index.html";
 const CORE_ASSETS = [
   "./",
@@ -27,6 +27,16 @@ const ENGINE_ASSETS = [
   "./models/taegeuk-6-video-reference.json",
   "./models/koryo-textbook-reference.json",
   "./models/koryo-video-reference.json",
+  "./models/taegeuk-7-video-reference.json",
+  "./models/taegeuk-8-video-reference.json",
+  "./models/keumgang-video-reference.json",
+  "./models/taebaek-video-reference.json",
+  "./models/pyongwon-video-reference.json",
+  "./models/sipjin-video-reference.json",
+  "./models/jitae-video-reference.json",
+  "./models/cheonkwon-video-reference.json",
+  "./models/hansu-video-reference.json",
+  "./models/ilyeo-video-reference.json",
   "./action-model.mjs",
   "./cloud-queue.mjs",
   "./evidence-calibration.mjs",
