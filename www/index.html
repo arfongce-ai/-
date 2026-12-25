@@ -1125,14 +1125,15 @@
       .replay-dialog-head button { min-width: 52px; min-height: 52px; padding: 0 14px; }
       .replay-dialog video { width: 100%; max-height: 70vh; background: #000; border-radius: var(--radius-sm); }
       .install-guide-dialog { max-width: 560px; max-height: calc(100vh - 36px); overflow-y: auto; }
-      .install-guide-dialog p { margin: 0 0 12px; color: var(--text); font-size: 16px; line-height: 1.55; }
-      .install-guide-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 12px; }
-      .install-guide-tabs button { min-height: 52px; font-size: 16px; font-weight: 800; }
+      .install-guide-dialog p { margin: 0 0 10px; color: var(--text); font-size: 15px; line-height: 1.45; }
+      .install-guide-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 10px; }
+      .install-guide-tabs.main { grid-template-columns: 1fr 1fr; }
+      .install-guide-tabs button { min-height: 48px; font-size: 16px; font-weight: 800; }
       .install-guide-tabs button.active { background: var(--accent, #0f766e); color: #fff; }
-      .install-guide-steps { margin: 0 0 12px; padding-left: 24px; color: var(--text); font-size: 16px; line-height: 1.6; }
-      .install-guide-steps li { margin: 6px 0; }
-      .install-guide-note { color: var(--muted); font-size: 15px; }
-      .install-guide-never { display: flex; align-items: center; gap: 10px; margin: 14px 0; color: var(--text); font-size: 16px; font-weight: 700; cursor: pointer; }
+      .install-guide-steps { margin: 0 0 10px; padding-left: 24px; color: var(--text); font-size: 15px; line-height: 1.45; }
+      .install-guide-steps li { margin: 4px 0; }
+      .install-guide-note { color: var(--muted); font-size: 14px; }
+      .install-guide-never { display: flex; align-items: center; gap: 10px; margin: 10px 0; color: var(--text); font-size: 16px; font-weight: 700; cursor: pointer; }
       .install-guide-never input { width: 24px; height: 24px; flex: 0 0 auto; }
       .install-guide-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
       .install-guide-actions button { min-height: 56px; font-size: 17px; font-weight: 800; }
@@ -3838,7 +3839,7 @@
                 <li><strong>3단계 · 찍은 방향을 골라요:</strong> 정면이 가장 쉬워요. 폰을 여러 대 썼으면 '폰을 여러 대 썼어요'를 눌러 골라요.</li>
                 <li><strong>4단계 · 영상을 골라요:</strong> 폰을 옆으로 눕혀서(가로) 머리부터 발끝까지 다 나오게 찍은 영상을 넣고, '점수 보기'를 눌러요. 다 될 때까지 화면을 끄지 말고 기다려요.</li>
                 <li><strong>결과 확인:</strong> 동작별 카드에서 첫 동작 시작점과 각 동작의 시작·끝을 먼저 확인하고, 어긋난 구간은 바로잡아요.</li>
-                <li><strong>홈 화면에 추가하면 편해요:</strong> PC·안드로이드·아이폰 설치 방법을 그림처럼 단계로 볼 수 있어요.<br><button type="button" id="installGuideOpenBtn" class="secondary install-guide-open">설치 방법 다시 보기</button></li>
+                <li><strong>홈 화면에 추가하면 편해요:</strong> PC·안드로이드·아이폰 설치 방법을 그림처럼 단계로 볼 수 있어요.<br><button type="button" id="installGuideOpenBtn" class="secondary install-guide-open">사용·설치 방법 다시 보기</button></li>
               </ol>
               <p class="small">잘 찍는 법: 폰은 가로로 · 온몸이 다 나오게 · 폰은 고정(흔들리지 않게) · 밝은 곳에서</p>
               <p class="small">정확한 동작이 궁금하면 <strong><a href="https://www.youtube.com/playlist?list=PLSFr5pEwo7gRNGXHlU-ZVxzha5A0c_M3i" target="_blank" rel="noopener">국기원 공식 유튜브 품새 영상</a></strong>(34편)이나 세계태권도연맹(WT) 공식 영상, 국기원 태권도 교과서를 참고하세요. 이 앱의 평가 기준은 국기원·WT 공식 기준을 따릅니다.</p>
@@ -9987,16 +9988,33 @@ function applyBannerToDom(config) {
         modal.innerHTML = `
           <div class="replay-dialog install-guide-dialog" role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">
             <div class="replay-dialog-head">
-              <strong id="installGuideTitle">홈 화면에 설치하면 편해요</strong>
-              <button class="secondary" type="button" data-install-close aria-label="설치 안내 닫기">닫기</button>
+              <strong id="installGuideTitle">품새코치, 이렇게 써요</strong>
+              <button class="secondary" type="button" data-install-close aria-label="안내 닫기">닫기</button>
             </div>
-            <p>설치하면 홈 화면 아이콘을 눌러 바로 열 수 있어요. 내 기기 방법을 먼저 보여드려요.</p>
-            <div class="install-guide-tabs" role="tablist" aria-label="기기 고르기">
-              ${["pc", "android", "ios"].map((key) => `<button type="button" role="tab" data-install-tab="${key}" aria-selected="${key === device}">${labels[key]}</button>`).join("")}
+            <div class="install-guide-tabs main" role="tablist" aria-label="안내 고르기">
+              <button type="button" role="tab" data-guide-tab="usage" aria-selected="true">사용 방법</button>
+              <button type="button" role="tab" data-guide-tab="install" aria-selected="false">설치 방법</button>
             </div>
-            <div data-install-panel></div>
-            <button class="primary" type="button" data-install-now hidden style="width:100%;min-height:56px;font-size:17px;font-weight:800;margin-bottom:12px">바로 설치하기</button>
-            <p class="install-guide-note">설치해도 분석할 때는 인터넷 연결이 필요해요.</p>
+            <div data-guide-panel="usage">
+              <ol class="install-guide-steps">
+                <li><strong>품새 고르기</strong> — 연습할 품새를 눌러요.</li>
+                <li><strong>촬영하기</strong> — 1명·2명·3명을 고르고, 전신이 보이게 찍어요. 녹화는 최대 2분이에요.</li>
+                <li><strong>분석 기다리기</strong> — 저장하면 바로 분석해요. 화면을 끄지 말고 기다려요.</li>
+                <li><strong>결과 보기</strong> — 점수·피드백·보강운동과 기준 비교를 봐요.</li>
+              </ol>
+              <p class="install-guide-note">잘 찍는 법: 밝은 곳에서, 전신이 화면에 들어오게, 카메라는 고정해요.</p>
+              <p class="install-guide-note">점수는 연습용 참고점수예요. 애매한 동작은 판정 보류로 표시해요.</p>
+              <button class="secondary" type="button" data-guide-help style="width:100%;min-height:48px;font-size:16px;font-weight:800">자세한 사용법은 도움말에서 보기</button>
+            </div>
+            <div data-guide-panel="install" hidden>
+              <p>설치하면 홈 화면 아이콘을 눌러 바로 열 수 있어요. 내 기기 방법을 먼저 보여드려요.</p>
+              <div class="install-guide-tabs" role="tablist" aria-label="기기 고르기">
+                ${["pc", "android", "ios"].map((key) => `<button type="button" role="tab" data-install-tab="${key}" aria-selected="${key === device}">${labels[key]}</button>`).join("")}
+              </div>
+              <div data-install-panel></div>
+              <button class="primary" type="button" data-install-now hidden style="width:100%;min-height:52px;font-size:17px;font-weight:800;margin-bottom:10px">바로 설치하기</button>
+              <p class="install-guide-note">설치해도 분석할 때는 인터넷 연결이 필요해요.</p>
+            </div>
             <label class="install-guide-never">
               <input type="checkbox" data-install-never /> 다시 보지 않기
             </label>
@@ -10020,6 +10038,20 @@ function applyBannerToDom(config) {
         modal.querySelectorAll("[data-install-tab]").forEach((btn) => {
           btn.addEventListener("click", () => selectTab(btn.dataset.installTab));
         });
+        const selectGuideTab = (key) => {
+          modal.querySelectorAll("[data-guide-tab]").forEach((btn) => {
+            const active = btn.dataset.guideTab === key;
+            btn.classList.toggle("active", active);
+            btn.setAttribute("aria-selected", String(active));
+          });
+          modal.querySelectorAll("[data-guide-panel]").forEach((el) => {
+            el.hidden = el.dataset.guidePanel !== key;
+          });
+        };
+        selectGuideTab("usage");
+        modal.querySelectorAll("[data-guide-tab]").forEach((btn) => {
+          btn.addEventListener("click", () => selectGuideTab(btn.dataset.guideTab));
+        });
         installNowBtn.addEventListener("click", async () => {
           if (!deferredInstallPrompt) return;
           const promptEvent = deferredInstallPrompt;
@@ -10036,6 +10068,11 @@ function applyBannerToDom(config) {
         };
         const onKeydown = (event) => { if (event.key === "Escape") close(); };
         document.addEventListener("keydown", onKeydown);
+        modal.querySelector("[data-guide-help]")?.addEventListener("click", () => {
+          close();
+          const help = document.querySelector("details.program-guide");
+          if (help) { help.open = true; help.scrollIntoView({ behavior: "smooth", block: "start" }); }
+        });
         modal.addEventListener("click", (event) => {
           if (event.target === modal || event.target.closest("[data-install-close],[data-install-ok]")) close();
         });
