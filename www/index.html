@@ -8157,6 +8157,7 @@ function applyBannerToDom(config) {
         const recorder = mediaRecorder;
         recorder.addEventListener("dataavailable", (event) => { if (event.data && event.data.size) recordingChunks.push(event.data); });
         recorder.addEventListener("stop", async () => {
+          try {
           clearInterval(recordingTimerId);
           // 파일을 정리하는 동안 다시 눌러 새 녹화가 겹치지 않게 잠근다.
           startRecordBtn.disabled = true;
@@ -8195,6 +8196,17 @@ function applyBannerToDom(config) {
           recordingLandscape = null;
           updateRecordingTimer();
           handleCaptureOrientationChange();
+          } catch (error) {
+            console.error("녹화 저장 처리 실패", error);
+            alert("녹화를 저장하지 못했어요. 다시 녹화해 주세요.");
+            startRecordBtn.disabled = false;
+            startRecordBtn.classList.remove("recording");
+            startRecordBtn.textContent = "녹화";
+            startRecordBtn.setAttribute("aria-label", "녹화");
+            if (captureRecordDot) captureRecordDot.classList.remove("on");
+            mediaRecorder = null;
+            recordingLandscape = null;
+          }
         });
         mediaRecorder.start(250);
         navigator.vibrate?.(80);
@@ -9936,7 +9948,7 @@ function applyBannerToDom(config) {
         });
         document.body.appendChild(modal);
       }
-      const INSTALL_GUIDE_PREF_KEY = "poomsae_install_guide_pref_v1";
+      const INSTALL_GUIDE_PREF_KEY = "poomsae_install_guide_pref_v2"; // 사용 방법 탭 추가(2026-12-25)로 키를 올려 새 안내를 한 번 보여준다.
       let deferredInstallPrompt = null;
       window.addEventListener("beforeinstallprompt", (event) => {
         event.preventDefault();

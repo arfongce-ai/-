@@ -214,7 +214,7 @@ assertContains(webHtml, "품새 분석 시작", "모바일 친화형 분석 시�
 assertContains(webHtml, "<summary>도움말 보기</summary>", "접을 수 있는 간단한 도움말 버튼 존재");
 assertContains(webHtml, "program-guide-steps", "프로그램 사용 순서 목록 존재");
 assertContains(webHtml, "이 앱은 수련생과 지도자를 위한 보조 도우미입니다.", "프로그램 사용 설명서 하단 보조 도우미 안내 존재");
-assertContains(webHtml, "안드로이드는 브라우저 메뉴에서 '앱 설치/홈 화면에 추가'", "폰 및 태블릿 홈 화면 추가 안내 존재");
+assertContains(webHtml, "<strong>앱 설치</strong> 또는 <strong>홈 화면에 추가</strong>", "폰 및 태블릿 홈 화면 추가 안내 존재");
 assertContains(webHtml, "1단계 · 분석 방법을 골라요:", "설명서에 첫 번째 사용 단계 존재");
 assertContains(webHtml, "결과 확인:", "설명서에 핵심 확인 단계 존재");
 assertContains(webHtml, "field-label", "단계별 입력 안내 스타일 존재");
@@ -222,7 +222,7 @@ assertContains(webHtml, "if (reportSection) reportSection.hidden = true", "훈�
 assertContains(webHtml, ".quick-nav button.active", "하단 메뉴 활성 상태 스타일 존재");
 assertContains(webHtml, "class=\"utility-actions\" hidden", "상단 기술용 보조 버튼 영역 숨김");
 assertContains(webHtml, "id=\"showReportBtn\"", "상단 리포트 보기 버튼 존재");
-assertContains(webHtml, "aria-label=\"리포트 보기\"", "리포트 보기 버튼 접근성 이름 존재");
+assertContains(webHtml, "{ ariaLabel: \"리포트 보기\", title: \"리포트 보기\" }", "리포트 보기 버튼 접근성 이름 존재");
 assertContains(webHtml, "playback-settings", "영상 아래 재생 설정 그룹 존재");
 assertContains(webHtml, "repeat-options", "영상 아래 반복 설정 그룹 존재");
 assertContains(webHtml, "replay-actions", "분석 후 재생 버튼 그룹 존재");
@@ -283,7 +283,7 @@ assertContains(webHtml, "inferMovementType", "기술명 기반 분석 타입 추
 assertContains(webHtml, "koryo", "유품자 고려 데이터 존재");
 assertContains(webHtml, "pyongwon", "유단자 평원 데이터 존재");
 assertContains(webHtml, "reanalyzeBtn", "재분석(초기화) 버튼 로직 존재");
-assertContains(webHtml, "disabled hidden>재분석(초기화)</button>", "불필요한 재분석 버튼은 화면에서 숨김");
+assertContains(webHtml, "disabled hidden>다시 점수 보기(재분석)</button>", "불필요한 재분석 버튼은 화면에서 숨김");
 assertContains(webHtml, "detectPoomsaeKeyFromFilename", "파일명에서 품새를 확인하는 함수 존재");
 assertContains(webHtml, "warnIfFilenamePoomsaeMismatch", "선택 품새와 파일명 불일치 경고 존재");
 assertContains(webHtml, "<h2>리포트</h2>", "결과 페이지 이름을 리포트로 통일");
@@ -522,7 +522,7 @@ assertContains(webHtml, "준비자세를 뚜렷하게 인식하지 못해", "준
 assertContains(webHtml, "const onsetCandidate = detectActionOnset(motionSamples, activeRange, duration)", "첫 동작 시작점 급상승·정점 교차검증이 실제 분석 경로에 연결됨");
 assertContains(webHtml, "onsetCandidate <= coarseOnset + maxOnsetRefine", "시작점 교차검증 이동량 안전 제한 존재");
 assertContains(webHtml, "Math.min(3, Math.max(1.5, duration * 0.04))", "큰 후반 동작 때문에 초반 공식동작을 건너뛰지 않는 시작점 상한 존재");
-assertContains(webHtml, "junbiMatch.time <= coarseOnset + maxOnsetRefine", "중간 동작의 준비자세 유사 정지를 시작점으로 오인하지 않음");
+assertContains(webHtml, "junbiMatch.time <= junbiGateLimit", "중간 동작의 준비자세 유사 정지를 시작점으로 오인하지 않음");
 assertContains(webHtml, "function interpolateLandmarksAt(", "스켈레톤 좌표 보간 함수 존재");
 assertContains(webHtml, "function drawSkeletonFrame(", "스켈레톤 그리기 함수 존재");
 assertContains(webHtml, "function skeletonRenderLoop(", "스켈레톤 렌더 루프 함수 존재");
