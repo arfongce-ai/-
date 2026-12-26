@@ -1,5 +1,5 @@
 // 배포할 때마다 버전을 올린다. 옛 캐시는 activate에서 지워진다.
-const CACHE_NAME = "poomsae-training-finish-evidence-v13";
+const CACHE_NAME = "poomsae-training-finish-evidence-v14";
 const APP_URL = "./index.html";
 const CORE_ASSETS = [
   "./",

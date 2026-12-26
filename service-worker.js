@@ -1,5 +1,5 @@
 // 배포할 때마다 버전을 올린다. 옛 캐시는 activate에서 지워진다.
-const CACHE_NAME = "poomsae-training-root-trail-gradient-v7";
+const CACHE_NAME = "poomsae-training-root-trail-gradient-v8";
 const APP_URL = "./www/index.html";
 const CORE_ASSETS = [
   "./",
@@ -20,6 +20,15 @@ const ENGINE_ASSETS = [
   "./www/models/action-quality-v1.json",
   "./www/action-model.mjs",
   "./www/evidence-calibration.mjs",
+  "./www/cloud-queue.mjs",
+  "./www/textbook-pose-match.mjs",
+  "./www/video-reference-match.mjs",
+  "./www/mp4-flatten.mjs",
+  "./www/exercise-library.mjs",
+  "./www/i18n.mjs",
+  "./www/i18n-names.mjs",
+  "./www/i18n-en.mjs",
+  "./www/i18n-es.mjs",
   "./www/vendor/mediapipe/tasks-vision/vision_bundle.mjs",
   "./www/vendor/mediapipe/tasks-vision/wasm/vision_wasm_internal.js",
   "./www/vendor/mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm"

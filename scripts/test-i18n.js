@@ -34,6 +34,14 @@ function check(name, actual, expected) {
   check("한국어가 없는 글은 그대로", translate("clip.mp4 · 0.6MB"), "clip.mp4 · 0.6MB");
   check("번역이 없는 글은 한국어 그대로", translate("우리아이 품새영상.mp4"), "우리아이 품새영상.mp4");
 
+  // 디버깅에서 찾은 문제(2026-12-26)
+  check("한국어 폰의 날짜(오전·오후)", translate("생성일: 2026. 12. 26. 오후 10:44:27"), "Created: 2026-12-26 22:44:27");
+  check("자정·정오 날짜", translate("2026. 1. 6. 오전 12:04:29") + " / " + translate("2026. 1. 6. 오후 12:04:29"), "2026-01-06 00:04:29 / 2026-01-06 12:04:29");
+  check("구간 수정 안내", translate("구간을 합쳤습니다. 2번 구간: 6.05~9.56초"), "Movements merged. No. 2: 6.05~9.56 sec");
+  check("번호 없는 구간 안내", translate("수동 조정이 반영되었습니다. 준비 구간: 0.00~1.20초"), "Manual changes applied. Ready: 0.00~1.20 sec");
+  check("촬영 버튼 켜짐·꺼짐", ["스켈레톤 ON", "스켈레톤 OFF", "궤적 ON", "궤적 OFF"].filter((text) => /[가-힣]/.test(translate(text)) || /[가-힣]/.test(spanish(text))).join(), "");
+  check("비교 결과의 다음 연습 어순", spanish("다음 연습: 발목으로 맞췄어요. 다음에는 같은 위치에서 시작해 보세요."), "Próxima práctica: Alineado por Tobillos. La próxima vez, empieza desde el mismo lugar.");
+
   // 품새 데이터에 있는 모든 동작 이름이 영어로 바뀌는지(새 동작을 추가하면 낱말표도 같이 보완).
   const names = [...html.replace(/^\s*\/\/.*$/gm, "").matchAll(/"((?:왼|오른|주춤|모아|나란히)[^"|·:.]*(?:막기|지르기|찌르기|치기|꺾기|밀기|돌쩌귀)(?:\(기합\))?)"/g)].map((match) => match[1]);
   const untranslated = [...new Set(names)].filter((name) => /[가-힣]/.test(translate(name)));

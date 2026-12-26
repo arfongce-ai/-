@@ -18,6 +18,14 @@ export const LANGUAGES = {
 
 const HANGUL = /[가-힣]/;
 const STORAGE_KEY = "poomsae_ui_language";
+// 한국어 폰에서는 toLocaleString()이 "2026. 12. 26. 오후 3:05:09"로 나온다. 다른 언어 화면에서는 숫자만 남긴다.
+const KOREAN_DATE_TIME = /(\d{4})\. (\d{1,2})\. (\d{1,2})\. (오전|오후) (\d{1,2}):(\d{2})(:\d{2})?/g;
+function plainDateTime(text) {
+  return text.replace(KOREAN_DATE_TIME, (_, year, month, day, half, hour, minute, second = "") => {
+    const hour24 = (Number(hour) % 12) + (half === "오후" ? 12 : 0);
+    return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")} ${String(hour24).padStart(2, "0")}:${minute}${second}`;
+  });
+}
 const ATTRIBUTES = ["aria-label", "title", "placeholder", "alt"];
 
 // ── 번역기 ──
@@ -34,6 +42,7 @@ export function createTranslator(UI_TEXT) {
       const literals = key.split(/\{\d+\}/);
       return {
         regex: new RegExp(`^${source}$`),
+        leadingSlot: /^\{\d+\}/.test(key),
         slots,
         target: UI_TEXT[key],
         probe: literals.reduce((a, b) => (b.length > a.length ? b : a), "").trim().split(" ")[0],
@@ -51,6 +60,12 @@ export function createTranslator(UI_TEXT) {
     if (Object.prototype.hasOwnProperty.call(UI_TEXT, text)) return UI_TEXT[text];
     const direct = translateTechniqueName(text) || matchPattern(text, depth, true);
     if (direct) return direct;
+    const joined = lookupParts(text, depth);
+    if (joined && !HANGUL.test(joined)) return joined;
+    return matchPattern(text, depth, true, true) || joined;
+  }
+
+  function lookupParts(text, depth) {
     // "👍 잘 보는 것…"처럼 앞에 기호가 붙은 문구는 기호를 떼고 찾는다.
     const mark = text.match(/^[^\p{L}\p{N}\s([{"'‘“{]+\s*/u);
     if (mark && mark[0].length < text.length) {
@@ -60,7 +75,7 @@ export function createTranslator(UI_TEXT) {
     return splitAndJoin(text, depth);
   }
 
-  function matchPattern(text, depth, strict) {
+  function matchPattern(text, depth, strict, allowWide = false) {
     if (depth > 5) return "";
     for (const pattern of PATTERNS) {
       if (pattern.probe && !text.includes(pattern.probe)) continue;
@@ -68,6 +83,9 @@ export function createTranslator(UI_TEXT) {
       if (!strict && pattern.weight < 5) continue;
       const found = text.match(pattern.regex);
       if (!found) continue;
+      // 앞 칸이 다른 문장이나 제목까지 삼키면("다음 연습: 발목" + "으로 맞췄어요") 어순이 섞인다.
+      // 이런 대조는 다른 방법으로 번역하지 못했을 때만 쓴다.
+      if (strict && !allowWide && pattern.leadingSlot && /\S[.!?:]\s/.test(`${found[1]} `)) continue;
       const values = {};
       let complete = true;
       pattern.slots.forEach((slot, index) => {
@@ -113,6 +131,8 @@ export function createTranslator(UI_TEXT) {
     const text = String(value ?? "");
     if (!HANGUL.test(text)) return text;
     if (cache.has(text)) return cache.get(text);
+    const dated = plainDateTime(text);
+    if (dated !== text) return convert(dated, depth);
     const lead = text.match(/^\s*/)[0];
     const tail = text.slice(lead.length).match(/\s*$/)[0];
     const core = text.trim().replace(/[ \t\r\n]+/g, " ");

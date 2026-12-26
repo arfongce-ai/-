@@ -16949,7 +16949,11 @@ function applyBannerToDom(config) {
         const index = clamp(Math.round(Number(segmentIndex) || 0), 0, latestReport.segments.length - 1);
         const seg = latestReport.segments[index];
         if (!seg) return;
-        const text = `${message} ${seg.orderLabel || seg.order}번 구간: ${seg.startTime.toFixed(2)}~${seg.endTime.toFixed(2)}초`;
+        // 번호가 없는 구간(준비·기합)은 "준비번"이 아니라 "준비 구간"으로 적는다.
+        const label = String(seg.orderLabel || seg.order);
+        const text = /\d$/.test(label)
+          ? `${message} ${label}번 구간: ${seg.startTime.toFixed(2)}~${seg.endTime.toFixed(2)}초`
+          : `${message} ${label} 구간: ${seg.startTime.toFixed(2)}~${seg.endTime.toFixed(2)}초`;
         setProgress(100, text);
         const status = document.getElementById("correctionLogStatus");
         if (status) status.textContent = text;
