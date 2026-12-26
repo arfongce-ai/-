@@ -63,16 +63,17 @@ test('reference coverage distinguishes video-only poomsae and analysis waits for
 test('live pose detection is limited while recording and unchanged otherwise', async () => {
   const start = html.indexOf('      const CAPTURE_RECORDING_DETECT_INTERVAL_MS');
   const end = html.indexOf('\n      }\n', html.indexOf('function startCapturePoseLoop', start)) + 8;
-  for (const [state, expected] of [['recording', 11], ['inactive', 60]]) {
+  // 녹화 중 인식 간격: 1명 50ms, 2명 66ms, 3명 80ms(60Hz 화면에서는 다음 프레임에 맞춰진다).
+  for (const [state, athletes, expected] of [['recording', 1, 20], ['recording', 2, 15], ['recording', 3, 12], ['inactive', 3, 60]]) {
     let now = 1000, calls = 0, next = null;
     const context = vm.createContext({
       console, Boolean, performance: { now: () => now }, mediaRecorder: { state },
-      capturePoseLoopStarted: false, renderCapturePoseFrame: async () => { calls += 1; },
+      capturePoseLoopStarted: false, captureExpectedAthletes: () => athletes, renderCapturePoseFrame: async () => { calls += 1; },
       requestAnimationFrame: (fn) => { next = fn; }
     });
     vm.runInContext(html.slice(start, end), context);
     context.startCapturePoseLoop();
     for (let i = 0; i < 60; i += 1) { await next(); now += 1000 / 60; } // 화면 60Hz로 1초
-    assert.ok(Math.abs(calls - expected) <= 1, `${state}: ${calls}`);
+    assert.ok(Math.abs(calls - expected) <= 1, `${state}/${athletes}명: ${calls}`);
   }
 });

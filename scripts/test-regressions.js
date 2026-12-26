@@ -135,7 +135,9 @@ test('capture page: the camera panel drops the section card padding so the previ
   assert.match(rule[1], /border:\s*0;/);
 });
 
-test('PC launcher: finds 32-bit / per-user Chrome and falls back to Edge', () => {
+// PC 실행기(start-pc.js)는 배포 저장소에 없고 PC 폴더에만 있다. 파일이 있을 때만 확인한다.
+test('PC launcher: finds 32-bit / per-user Chrome and falls back to Edge',
+  { skip: !fs.existsSync(path.join(__dirname, 'start-pc.js')) && 'start-pc.js 없음' }, () => {
   const { appBrowserPath } = require('./start-pc.js');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'poomsae-launcher-'));
   const saved = { pf: process.env.ProgramFiles, pf86: process.env['ProgramFiles(x86)'], local: process.env.LOCALAPPDATA };

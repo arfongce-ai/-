@@ -17,12 +17,14 @@ function storage() {
   const values = new Map();
   return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
 }
-async function queueHarness(write) {
+async function queueHarness(write, { shared = true } = {}) {
   let createPersistentCloudQueue;
   if (fs.existsSync(path.join(root, 'www/cloud-queue.mjs'))) {
     ({ createPersistentCloudQueue } = await import(pathToFileURL(path.join(root, 'www/cloud-queue.mjs'))));
   }
   const localStorage = storage();
+  // 숫자 기록 보내기는 기본이 꺼짐이라, 사용자가 동의한 상태로 전송을 확인한다.
+  if (shared) localStorage.setItem(/const CLOUD_SHARE_PREF_KEY = "([^"]+)"/.exec(html)[1], 'on');
   const context = vm.createContext({ localStorage, createPersistentCloudQueue,
     updateCloudSyncStatus() {}, console, setTimeout, clearTimeout,
     _fbReady: true, _fbDB: {}, _fbAddDoc: write, _fbCollection: (_, name) => name,
@@ -146,6 +148,13 @@ test('correction uploads exclude the source video filename', async () => {
   assert.equal(sent[0].file, undefined);
   assert.equal(sent[0].__queue_id, undefined);
 });
+test('nothing is queued or uploaded until the user opts in', async () => {
+  const sent = [];
+  const { context } = await queueHarness(async (_, payload) => { sent.push(payload); }, { shared: false });
+  assert.equal(await context.sendCorrectionToCloud({ poomsae: 'taegeuk_1', action: 'adjust' }), false);
+  assert.equal(context.loadPendingCloudCorrections().length, 0);
+  assert.equal(sent.length, 0);
+});
 test('Firebase initialization can be retried after an offline first start without duplicate initialization', async () => {
   let attempts = 0;
   let finish;
@@ -174,7 +183,8 @@ test('reports show the real queue state rather than claiming every save succeede
   const context = vm.createContext({ document: { getElementById: id => elements[id] },
     _fbReady: true, cloudSharingEnabled: () => true, correctionCloudQueue: { status: () => state },
     learningCloudQueue: { status: () => ({ pending: 0, durable: true }) },
-    compareCloudQueue: { status: () => ({ pending: 0, durable: true }) } });
+    compareCloudQueue: { status: () => ({ pending: 0, durable: true }) },
+    sessionMetricCloudQueue: { status: () => ({ pending: 0, durable: true }) } });
   vm.runInContext(extractFunction('updateCloudSyncStatus'), context);
   context.updateCloudSyncStatus();
   assert.match(elements.cloudSyncStatus.textContent, /기기 저장 실패/);
