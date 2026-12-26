@@ -39,6 +39,7 @@ function check(name, actual, expected) {
   const untranslated = [...new Set(names)].filter((name) => /[가-힣]/.test(translate(name)));
   check(`품새 동작 이름 ${new Set(names).size}개 모두 변환`, untranslated.join(", "), "");
   check("원본 동작 이름은 한국어로 보존", html.includes('["m1_left_low_block", "왼 앞서기 아래막기", "block"'), true);
+  check("시작 언어는 기기 언어와 관계없이 한국어", /navigator\.language/.test(fs.readFileSync(path.join(root, "www/i18n.mjs"), "utf8")) || /navigator\.language/.test(html), false);
   check("번역기가 본 앱보다 먼저 실행", html.indexOf('src="./i18n.mjs"') < html.indexOf('<script type="module">'), true);
   if (failures) { console.error(`\n${failures}건 실패`); process.exit(1); }
   console.log("\n외국어 화면 테스트 통과");

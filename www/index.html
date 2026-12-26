@@ -16,7 +16,7 @@
       (function () {
         var saved = "";
         try { saved = localStorage.getItem("poomsae_ui_language") || ""; } catch (e) {}
-        if (saved ? saved === "ko" : /^ko\b/i.test(navigator.language || "ko")) return;
+        if (!saved || saved === "ko") return;
         var root = document.documentElement;
         root.classList.add("i18n-pending");
         setTimeout(function () { root.classList.remove("i18n-pending"); }, 2000);

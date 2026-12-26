@@ -137,12 +137,11 @@ export function createTranslator(UI_TEXT) {
 }
 
 // ── 화면 적용 ──
+// 처음에는 기기 언어와 관계없이 항상 한국어로 시작하고, 직접 고른 언어만 다음에도 쓴다.
 function initialLanguage() {
   let saved = "";
-  try { saved = localStorage.getItem(STORAGE_KEY) || ""; } catch { /* 저장소를 못 쓰면 기기 언어를 따른다 */ }
-  if (saved === "ko" || LANGUAGES[saved]) return saved;
-  const device = String(navigator.language || "ko").slice(0, 2).toLowerCase();
-  return device === "ko" || LANGUAGES[device] ? device : "en";
+  try { saved = localStorage.getItem(STORAGE_KEY) || ""; } catch { /* 저장소를 못 쓰면 한국어로 시작한다 */ }
+  return LANGUAGES[saved] ? saved : "ko";
 }
 
 function installUi() {
