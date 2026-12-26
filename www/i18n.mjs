@@ -279,9 +279,16 @@ function installUi() {
   };
   const poomsaeI18nSource = (node) => (node.nodeType === Node.ELEMENT_NODE ? window.poomsaeI18n.sourceText(node) : "");
 
-  document.querySelectorAll("[data-language-select]").forEach((select) => {
-    select.addEventListener("change", () => setLanguage(select.value));
+  // 안내창처럼 나중에 생기는 메뉴도 동작하도록 문서에서 한 번에 받는다.
+  document.addEventListener("change", (event) => {
+    if (event.target.matches?.("[data-language-select]")) setLanguage(event.target.value);
   });
+  new MutationObserver((records) => {
+    for (const record of records) for (const node of record.addedNodes) {
+      if (node.nodeType !== Node.ELEMENT_NODE) continue;
+      node.querySelectorAll("[data-language-select]").forEach((select) => { select.value = language; });
+    }
+  }).observe(document.body, { childList: true });
   setLanguage(initialLanguage(), { remember: false });
 }
 

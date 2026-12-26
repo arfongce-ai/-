@@ -1137,6 +1137,8 @@
       .replay-dialog video { width: 100%; max-height: 70vh; background: #000; border-radius: var(--radius-sm); }
       .install-guide-dialog { max-width: 560px; max-height: calc(100vh - 36px); overflow-y: auto; }
       .install-guide-dialog p { margin: 0 0 10px; color: var(--text); font-size: 15px; line-height: 1.45; }
+      .install-guide-language { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; color: var(--muted); font-size: 14px; font-weight: 700; }
+      .install-guide-language select { width: auto; min-width: 128px; min-height: 44px; padding: 0 12px; font-size: 16px; font-weight: 800; }
       .install-guide-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 10px; }
       .install-guide-tabs.main { grid-template-columns: 1fr 1fr; }
       .install-guide-tabs button { min-height: 48px; font-size: 16px; font-weight: 800; }
@@ -10050,6 +10052,10 @@ function applyBannerToDom(config) {
               <strong id="installGuideTitle">품새코치, 이렇게 써요</strong>
               <button class="secondary" type="button" data-install-close aria-label="안내 닫기">닫기</button>
             </div>
+            <label class="install-guide-language">
+              <span>Language · Idioma</span>
+              <select data-language-select aria-label="Language · 언어 · Idioma">${document.querySelector("[data-language-select]")?.innerHTML || ""}</select>
+            </label>
             <div class="install-guide-tabs main" role="tablist" aria-label="안내 고르기">
               <button type="button" role="tab" data-guide-tab="usage" aria-selected="true">사용 방법</button>
               <button type="button" role="tab" data-guide-tab="install" aria-selected="false">설치 방법</button>
