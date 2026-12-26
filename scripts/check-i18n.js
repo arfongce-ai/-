@@ -1,5 +1,5 @@
-// 영어 번역 누락 검사: npm run i18n:check
-// 화면 코드의 한국어 문구 중 www/i18n-en.mjs에 번역이 없는 것을 파일:줄과 함께 알려준다.
+// 번역 누락 검사(모든 언어): npm run i18n:check
+// 화면 코드의 한국어 문구 중 www/i18n-<언어>.mjs에 번역이 없는 것을 파일:줄과 함께 알려준다.
 // 관리자 화면·판정용 낱말처럼 일부러 번역하지 않는 문구는 scripts/i18n-ignore.json에 있다.
 // 일부러 한국어로 둘 새 문구가 생기면: npm run i18n:check -- --accept
 const fs = require("fs");
@@ -107,20 +107,32 @@ function collect() {
 }
 
 (async () => {
-  const { UI_TEXT } = await import(pathToFileURL(path.join(root, "www/i18n-en.mjs")).href);
-  const { translate } = await import(pathToFileURL(path.join(root, "www/i18n.mjs")).href);
+  const load = (file) => import(pathToFileURL(path.join(root, file)).href);
+  const { LANGUAGES, createTranslator } = await load("www/i18n.mjs");
   const slots = (text) => [...new Set(text.match(/\{\d+\}/g) || [])].sort().join();
-  const broken = Object.entries(UI_TEXT).filter(([source, target]) => slots(source) !== slots(target) || HANGUL.test(target));
-  const missing = [...collect()].filter(([text]) => !(text in UI_TEXT) && HANGUL.test(translate(text.replace(/\{\d+\}/g, "7"))));
-  if (process.argv.includes("--accept")) {
-    fs.writeFileSync(ignorePath, `${JSON.stringify(missing.map(([text]) => text), null, 1)}\n`);
-    console.log(`번역하지 않을 문구 ${missing.length}건을 저장했습니다.`);
-    return;
+  const texts = collect();
+  const accept = process.argv.includes("--accept");
+  const ignored = new Set(accept ? [] : JSON.parse(fs.readFileSync(ignorePath, "utf8")));
+  const untranslatedInAll = new Map();
+  let failed = false;
+  for (const language of Object.keys(LANGUAGES)) {
+    const { UI_TEXT } = await LANGUAGES[language]();
+    const { translate } = createTranslator(UI_TEXT);
+    const broken = Object.entries(UI_TEXT).filter(([source, target]) => slots(source) !== slots(target) || HANGUL.test(target));
+    const missing = [...texts].filter(([text]) => !(text in UI_TEXT) && HANGUL.test(translate(text.replace(/\{\d+\}/g, "7"))));
+    missing.forEach(([text]) => untranslatedInAll.set(text, (untranslatedInAll.get(text) || 0) + 1));
+    if (accept) continue;
+    const fresh = missing.filter(([text]) => !ignored.has(text));
+    broken.forEach(([source]) => console.error(`[${language}] 자리표시({0} 등)가 원문과 다름: ${source}`));
+    fresh.forEach(([text, where]) => console.error(`[${language}] 번역 없음 ${where}  ${text}`));
+    console.log(`[${language}] 번역 ${Object.keys(UI_TEXT).length}건 · 누락 ${fresh.length}건 · 형식 오류 ${broken.length}건`);
+    if (fresh.length || broken.length) failed = true;
   }
-  const ignored = new Set(JSON.parse(fs.readFileSync(ignorePath, "utf8")));
-  const fresh = missing.filter(([text]) => !ignored.has(text));
-  broken.forEach(([source]) => console.error(`자리표시({0} 등)가 원문과 다름: ${source}`));
-  fresh.forEach(([text, where]) => console.error(`번역 없음 ${where}  ${text}`));
-  console.log(`번역 ${Object.keys(UI_TEXT).length}건 · 누락 ${fresh.length}건 · 형식 오류 ${broken.length}건`);
-  if (fresh.length || broken.length) process.exit(1);
+  if (accept) {
+    // 모든 언어에 없는 문구만 '번역하지 않음'으로 저장한다. 한 언어에만 빠진 문구는 계속 누락으로 알린다.
+    const list = [...untranslatedInAll].filter(([, count]) => count === Object.keys(LANGUAGES).length).map(([text]) => text);
+    fs.writeFileSync(ignorePath, `${JSON.stringify(list, null, 1)}\n`);
+    console.log(`번역하지 않을 문구 ${list.length}건을 저장했습니다.`);
+  }
+  if (failed) process.exit(1);
 })();

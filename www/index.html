@@ -12,12 +12,11 @@
     <link rel="apple-touch-icon" href="./assets/app-icon-1024.png" />
     <title>태권도 품새수련 Beta</title>
     <script>
-      // 영어로 볼 때 한국어 화면이 먼저 번쩍이지 않도록 번역 전까지 잠깐 가린다(번역 파일을 못 받아도 2초 뒤 표시).
+      // 외국어로 볼 때 한국어 화면이 먼저 번쩍이지 않도록 번역 전까지 잠깐 가린다(번역 파일을 못 받아도 2초 뒤 표시).
       (function () {
         var saved = "";
         try { saved = localStorage.getItem("poomsae_ui_language") || ""; } catch (e) {}
-        var english = saved ? saved === "en" : !/^ko\b/i.test(navigator.language || "ko");
-        if (!english) return;
+        if (saved ? saved === "ko" : /^ko\b/i.test(navigator.language || "ko")) return;
         var root = document.documentElement;
         root.classList.add("i18n-pending");
         setTimeout(function () { root.classList.remove("i18n-pending"); }, 2000);
@@ -2071,14 +2070,27 @@
         transition: all .2s ease;
       }
       .i18n-pending body { visibility: hidden; }
-      /* 영어 낱말이 좁은 버튼 안에서 중간에 끊기지 않게 한다. */
-      html[lang="en"] body, html[lang="en"] body * { word-break: normal; overflow-wrap: break-word; }
-      .language-toggle {
+      /* 외국어 낱말이 좁은 버튼 안에서 중간에 끊기지 않게 한다. */
+      html:not([lang="ko"]) body, html:not([lang="ko"]) body * { word-break: normal; overflow-wrap: break-word; }
+      html:not([lang="ko"]) body button { overflow-wrap: normal; min-width: min-content; }
+      html:not([lang="ko"]) body .metric span { hyphens: auto; -webkit-hyphens: auto; }
+      /* 제목 글꼴(Noto Serif KR 경량판)에 á·ó 같은 글자가 없어 스페인어는 기기의 명조 글꼴을 쓴다. */
+      html[lang="es"] body { --font-display: Georgia, "Noto Serif", "Times New Roman", serif; }
+      @media (max-width: 480px) {
+        html:not([lang="ko"]) body .metric span { font-size: 17px; }
+        html:not([lang="ko"]) body .camera-view-tab .cv-cams { position: static; display: block; }
+        html:not([lang="ko"]) body .wizard-nav { grid-template-columns: auto minmax(0, 1fr); }
+        html:not([lang="ko"]) body .wizard-nav:has(.wn-prev:disabled) { grid-template-columns: 1fr; }
+        html:not([lang="ko"]) body .wizard-nav button { white-space: nowrap; }
+      }
+      .language-select {
         position: absolute; z-index: 30; right: 16px; top: calc(12px + env(safe-area-inset-top));
-        min-width: 56px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid currentColor;
+        width: auto; min-width: 104px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid currentColor;
         background: rgba(0,0,0,.35); color: #f4ead6; font-size: 15px; font-weight: 800; white-space: nowrap; cursor: pointer;
       }
-      body:not([data-app-page="home"]) .language-toggle { display: none; }
+      body:not([data-app-page="home"]) .language-select { display: none; }
+      .language-select option, .footer-language-select option { color: #111; background: #fff; }
+      .footer-language-select { width: auto; display: inline-block; }
       .theme-toggle:hover {
         border-color: var(--gold);
         transform: rotate(-12deg);
@@ -3769,8 +3781,8 @@
     </style>
   </head>
   <body data-app-page="home">
-    <!-- 헤더는 화면 디자인상 숨겨져 있어 언어 버튼은 홈 화면 오른쪽 위와 맨 아래 안내 영역에 둔다. -->
-    <button type="button" class="language-toggle" data-language-toggle lang="en" aria-label="View in English" title="View in English">EN</button>
+    <!-- 헤더는 화면 디자인상 숨겨져 있어 언어 선택 메뉴는 홈 화면 오른쪽 위와 맨 아래 안내 영역에 둔다. -->
+    <select class="language-select" data-language-select aria-label="Language · 언어 · Idioma"><option value="ko" lang="ko">한국어</option><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select>
     <header>
       <div class="wrap">
         <div>
@@ -4287,7 +4299,7 @@
           <p>블로그: <a href="https://blog.naver.com/posture_gym" target="_blank" rel="noopener">blog.naver.com/posture_gym</a></p>
           <p>문의: <a href="tel:050713660466">0507-1366-0466</a></p>
           <p><button type="button" id="footerThemeToggle" class="footer-theme-toggle">화면 밝게/어둡게</button>
-            <button type="button" class="footer-theme-toggle" data-language-toggle lang="en" aria-label="View in English" title="View in English">EN</button></p>
+            <select class="footer-theme-toggle footer-language-select" data-language-select aria-label="Language · 언어 · Idioma"><option value="ko" lang="ko">한국어</option><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></p>
         </div>
       </div>
     </footer>
@@ -9558,7 +9570,7 @@ function applyBannerToDom(config) {
         const text = (value, x, y, size, color = "#111827", weight = "800", maxWidth = 990 - x) => {
           ctx.fillStyle = color;
           ctx.font = `${weight} ${size}px system-ui, sans-serif`;
-          if (globalThis.poomsaeI18n?.language === "en") {
+          if (globalThis.poomsaeI18n?.isTranslated) {
             for (let fit = size; fit > 12 && ctx.measureText(value).width > maxWidth; fit -= 1) {
               ctx.font = `${weight} ${fit}px system-ui, sans-serif`;
             }
@@ -12231,8 +12243,8 @@ function applyBannerToDom(config) {
         function text(value, x, y, size, color = "#111827", weight = "400", maxWidth = 1290 - x) {
           ctx.fillStyle = color;
           ctx.font = `${weight} ${size}px Arial, "Malgun Gothic", sans-serif`;
-          // 영어는 글이 길어 칸을 넘을 수 있으므로 들어갈 때까지 글자를 줄인다(한국어 화면은 그대로).
-          if (globalThis.poomsaeI18n?.language === "en") {
+          // 외국어는 글이 길어 칸을 넘을 수 있으므로 들어갈 때까지 글자를 줄인다(한국어 화면은 그대로).
+          if (globalThis.poomsaeI18n?.isTranslated) {
             for (let fit = size; fit > 12 && ctx.measureText(value).width > maxWidth; fit -= 1) {
               ctx.font = `${weight} ${fit}px Arial, "Malgun Gothic", sans-serif`;
             }
@@ -12245,9 +12257,9 @@ function applyBannerToDom(config) {
           ctx.fillStyle = color;
           let line = "";
           let yy = y;
-          // 영어는 낱말 단위로, 한국어는 기존처럼 글자 단위로 줄을 나눈다.
-          const english = globalThis.poomsaeI18n?.language === "en";
-          const pieces = english ? (String(globalThis.poomsaeI18n.text(value)).match(/\S+\s*/g) || []) : value;
+          // 영어·스페인어는 낱말 단위로, 한국어는 기존처럼 글자 단위로 줄을 나눈다.
+          const byWord = globalThis.poomsaeI18n?.isTranslated;
+          const pieces = byWord ? (String(globalThis.poomsaeI18n.text(value)).match(/\S+\s*/g) || []) : value;
           for (const ch of pieces) {
             const test = line + ch;
             if (ctx.measureText(test).width > w && line) {

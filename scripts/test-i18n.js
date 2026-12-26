@@ -1,4 +1,4 @@
-// 영어 화면 번역 테스트: 동작 이름 조합, 조합 문구, 원본(한국어) 데이터 보존.
+// 외국어 화면 번역 테스트: 동작 이름 조합, 조합 문구, 원본(한국어) 데이터 보존.
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
@@ -11,7 +11,9 @@ function check(name, actual, expected) {
 }
 
 (async () => {
-  const { translate } = await import(pathToFileURL(path.join(root, "www/i18n.mjs")).href);
+  const { LANGUAGES, createTranslator } = await import(pathToFileURL(path.join(root, "www/i18n.mjs")).href);
+  const { translate } = createTranslator((await LANGUAGES.en()).UI_TEXT);
+  const spanish = createTranslator((await LANGUAGES.es()).UI_TEXT).translate;
   const html = fs.readFileSync(path.join(root, "www/index.html"), "utf8");
 
   check("기본 막기", translate("왼앞굽이 아래막기"), "Oen ap-gubi arae-makgi");
@@ -24,6 +26,10 @@ function check(name, actual, expected) {
   check("진행률 문구", translate("9% · 동작 구간 분석 중... 1/19"), "9% · Analyzing movements... 1/19");
   check("보강운동 추천 이유", translate("2·4·6·12번 등 지르기 기술 끝 속도가 느려요"), "Nos. 2·4·6·12 and more: Punch: Your speed at the end is slow");
   check("빗금으로 이은 안내", !/[가-힣]/.test(translate("앞굽이: 앞굽이는 앞무릎 방향과 발끝 방향을 맞추고 뒷무릎이 과하게 굽지 않게 하세요. / 기합: 기합은 동작 끝과 동시에 짧게 내고 이후 자세가 흔들리지 않게 멈추세요.")), true);
+  check("스페인어 문구", spanish("영상 저장 완료"), "Video guardado");
+  check("스페인어 진행률", spanish("9% · 동작 구간 분석 중... 1/19"), "9% · Analizando movimientos... 1/19");
+  check("동작 이름은 언어가 달라도 같은 로마자", spanish("왼앞굽이 아래막기"), translate("왼앞굽이 아래막기"));
+  check("언어 선택 메뉴와 번역 파일 일치", [...html.matchAll(/<option value="([a-z]{2})" lang=/g)].map((match) => match[1]).filter((code) => code !== "ko" && !LANGUAGES[code]).join(), "");
   check("앞뒤 공백 유지", translate(" 촬영 "), " Record ");
   check("한국어가 없는 글은 그대로", translate("clip.mp4 · 0.6MB"), "clip.mp4 · 0.6MB");
   check("번역이 없는 글은 한국어 그대로", translate("우리아이 품새영상.mp4"), "우리아이 품새영상.mp4");
@@ -35,5 +41,5 @@ function check(name, actual, expected) {
   check("원본 동작 이름은 한국어로 보존", html.includes('["m1_left_low_block", "왼 앞서기 아래막기", "block"'), true);
   check("번역기가 본 앱보다 먼저 실행", html.indexOf('src="./i18n.mjs"') < html.indexOf('<script type="module">'), true);
   if (failures) { console.error(`\n${failures}건 실패`); process.exit(1); }
-  console.log("\n영어 화면 테스트 통과");
+  console.log("\n외국어 화면 테스트 통과");
 })();
