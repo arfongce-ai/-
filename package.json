@@ -9,7 +9,7 @@
     "test:engine": "node scripts/test-analysis-engine.js",
     "test:mapping": "node scripts/test-segment-mapping.js",
     "test:performance": "node scripts/test-analysis-performance.js",
-    "test:all": "npm run assets:check && npm run verify:cross && npm run test:engine && npm run test:mapping && npm run test:performance && npm run test:timestamp && npm run test:boundary && npm run test:multiview && npm run test:orientation && npm run test:hevc && npm run test:gangyu && npm run test:semantic && npm run test:junbi && npm run test:bias && npm run test:confirm && npm run test:action-model && npm run test:evidence-calibration && npm run test:ground-truth && npm run test:team-capture && npm run test:session-metrics && npm run test:ready-onset && npm run test:install-guide",
+    "test:all": "npm run assets:check && npm run verify:cross && npm run test:engine && npm run test:mapping && npm run test:performance && npm run test:timestamp && npm run test:boundary && npm run test:multiview && npm run test:orientation && npm run test:hevc && npm run test:gangyu && npm run test:semantic && npm run test:junbi && npm run test:bias && npm run test:confirm && npm run test:action-model && npm run test:evidence-calibration && npm run test:ground-truth && npm run test:team-capture && npm run test:session-metrics && npm run test:ready-onset && npm run test:install-guide && npm run test:i18n && npm run i18n:check",
     "serve:test": "node scripts/serve-static.js",
     "assets:download": "node scripts/download-offline-assets.js",
     "android:add": "npx cap add android",
@@ -35,7 +35,9 @@
     "test:easy-trust": "node scripts/test-easy-trust-data.js",
     "test:session-metrics": "node scripts/test-session-metrics-pipeline.js",
     "test:ready-onset": "node scripts/test-ready-onset.js",
-    "test:install-guide": "node scripts/test-install-guide.js"
+    "test:install-guide": "node scripts/test-install-guide.js",
+    "test:i18n": "node scripts/test-i18n.js",
+    "i18n:check": "node scripts/check-i18n.js"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",

@@ -11,6 +11,18 @@
     <link rel="icon" href="./assets/app-icon-1024.png" />
     <link rel="apple-touch-icon" href="./assets/app-icon-1024.png" />
     <title>태권도 품새수련 Beta</title>
+    <script>
+      // 영어로 볼 때 한국어 화면이 먼저 번쩍이지 않도록 번역 전까지 잠깐 가린다(번역 파일을 못 받아도 2초 뒤 표시).
+      (function () {
+        var saved = "";
+        try { saved = localStorage.getItem("poomsae_ui_language") || ""; } catch (e) {}
+        var english = saved ? saved === "en" : !/^ko\b/i.test(navigator.language || "ko");
+        if (!english) return;
+        var root = document.documentElement;
+        root.classList.add("i18n-pending");
+        setTimeout(function () { root.classList.remove("i18n-pending"); }, 2000);
+      })();
+    </script>
     <style>
       /* 로컬 명조 서체 — 오프라인(APK) 대응. Google Fonts 의존성 없음. */
       @font-face {
@@ -2058,6 +2070,15 @@
         place-items: center;
         transition: all .2s ease;
       }
+      .i18n-pending body { visibility: hidden; }
+      /* 영어 낱말이 좁은 버튼 안에서 중간에 끊기지 않게 한다. */
+      html[lang="en"] body, html[lang="en"] body * { word-break: normal; overflow-wrap: break-word; }
+      .language-toggle {
+        position: absolute; z-index: 30; right: 16px; top: calc(12px + env(safe-area-inset-top));
+        min-width: 56px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid currentColor;
+        background: rgba(0,0,0,.35); color: #f4ead6; font-size: 15px; font-weight: 800; white-space: nowrap; cursor: pointer;
+      }
+      body:not([data-app-page="home"]) .language-toggle { display: none; }
       .theme-toggle:hover {
         border-color: var(--gold);
         transform: rotate(-12deg);
@@ -3748,6 +3769,8 @@
     </style>
   </head>
   <body data-app-page="home">
+    <!-- 헤더는 화면 디자인상 숨겨져 있어 언어 버튼은 홈 화면 오른쪽 위와 맨 아래 안내 영역에 둔다. -->
+    <button type="button" class="language-toggle" data-language-toggle lang="en" aria-label="View in English" title="View in English">EN</button>
     <header>
       <div class="wrap">
         <div>
@@ -4263,12 +4286,13 @@
           <p>인스타그램: <a href="https://www.instagram.com/ulsan_momgagym_official" target="_blank" rel="noopener">@ulsan_momgagym_official</a></p>
           <p>블로그: <a href="https://blog.naver.com/posture_gym" target="_blank" rel="noopener">blog.naver.com/posture_gym</a></p>
           <p>문의: <a href="tel:050713660466">0507-1366-0466</a></p>
-          <p><button type="button" id="footerThemeToggle" class="footer-theme-toggle">화면 밝게/어둡게</button></p>
+          <p><button type="button" id="footerThemeToggle" class="footer-theme-toggle">화면 밝게/어둡게</button>
+            <button type="button" class="footer-theme-toggle" data-language-toggle lang="en" aria-label="View in English" title="View in English">EN</button></p>
         </div>
       </div>
     </footer>
 
-    <div id="adminPanelOverlay" class="admin-panel-overlay" style="display:none">
+    <div id="adminPanelOverlay" data-i18n-skip class="admin-panel-overlay" style="display:none">
       <div class="admin-panel">
         <h2 style="margin-top:0">관리자 모드 · 배너 설정</h2>
         <p class="small" id="adminPanelStatus"></p>
@@ -4330,6 +4354,7 @@
       </div>
     </div>
 
+    <script type="module" src="./i18n.mjs"></script>
     <script type="module">
       import { buildDatasetCandidate, scoreActionSequence } from "./action-model.mjs";
       import { createPersistentCloudQueue } from "./cloud-queue.mjs";
@@ -8069,7 +8094,7 @@ function applyBannerToDom(config) {
         window.clearTimeout(captureSaveMessageTimer);
         captureCameraStatus.textContent = message;
         captureSaveMessageTimer = window.setTimeout(() => {
-          if (captureCameraStatus.textContent === message) captureCameraStatus.textContent = "";
+          if ((globalThis.poomsaeI18n?.sourceText(captureCameraStatus) ?? captureCameraStatus.textContent) === message) captureCameraStatus.textContent = "";
         }, 2200);
       }
       function saveRecordingFile(index) {
@@ -9340,7 +9365,7 @@ function applyBannerToDom(config) {
           ? `${Math.abs(delta).toFixed(1)}초 빨라졌어요.`
           : `${delta.toFixed(1)}초 느려졌어요.`;
         const alignMode = compareAlignMode?.value || "none";
-        const alignLabel = compareAlignMode?.selectedOptions?.[0]?.textContent || "자동 수정 OFF";
+        const alignLabel = globalThis.poomsaeI18n?.sourceText(compareAlignMode?.selectedOptions?.[0]) || compareAlignMode?.selectedOptions?.[0]?.textContent || "자동 수정 OFF";
         const offsetSize = Math.hypot(compareAlignOffset.x || 0, compareAlignOffset.y || 0);
         const overlapScore = Math.max(40, Math.min(100, Math.round(100 - offsetSize * 180 - absPct * 0.8)));
         // 겹침 점수는 위치 오프셋과 시간 차이만으로 계산한다. 자세 자체를 비교한 값이
@@ -9530,15 +9555,21 @@ function applyBannerToDom(config) {
           ctx.fill();
           if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 3; ctx.stroke(); }
         };
-        const text = (value, x, y, size, color = "#111827", weight = "800") => {
+        const text = (value, x, y, size, color = "#111827", weight = "800", maxWidth = 990 - x) => {
           ctx.fillStyle = color;
           ctx.font = `${weight} ${size}px system-ui, sans-serif`;
+          if (globalThis.poomsaeI18n?.language === "en") {
+            for (let fit = size; fit > 12 && ctx.measureText(value).width > maxWidth; fit -= 1) {
+              ctx.font = `${weight} ${fit}px system-ui, sans-serif`;
+            }
+          }
           ctx.fillText(value, x, y);
         };
         const wrap = (value, x, y, maxWidth, lineHeight, size, color = "#374151", weight = "700") => {
           ctx.fillStyle = color;
           ctx.font = `${weight} ${size}px system-ui, sans-serif`;
-          const words = String(value || "").split(/\s+/);
+          // 줄을 나눈 뒤에는 문장을 알아볼 수 없으므로 번역을 먼저 한다.
+          const words = String(globalThis.poomsaeI18n?.text(value) ?? value ?? "").split(/\s+/);
           let line = "";
           words.forEach((word) => {
             const test = line ? `${line} ${word}` : word;
@@ -9710,6 +9741,10 @@ function applyBannerToDom(config) {
       const overallStatus = document.getElementById("overallStatus");
       const reportList = document.getElementById("reportList");
       const reportOutput = document.getElementById("reportOutput");
+      const setReportOutput = (text) => {
+        if (globalThis.poomsaeI18n) globalThis.poomsaeI18n.setValue(reportOutput, text);
+        else reportOutput.value = text;
+      };
       const jpgPreviewBox = document.getElementById("jpgPreviewBox");
       const jpgPreview = document.getElementById("jpgPreview");
       const jpgOpenLink = document.getElementById("jpgOpenLink");
@@ -10969,7 +11004,7 @@ function applyBannerToDom(config) {
         let statusSec = null;
         if (grid) {
           for (const sec of grid.children) {
-            if (sec.tagName === "SECTION" && sec !== videoSection && /분석 상태/.test(sec.textContent || "")) { statusSec = sec; break; }
+            if (sec.tagName === "SECTION" && sec !== videoSection && (sec.id === "analysisStatusSection" || /분석 상태/.test(sec.textContent || ""))) { statusSec = sec; break; }
           }
         }
         if (trainingPage) {
@@ -11910,7 +11945,7 @@ function applyBannerToDom(config) {
             <div class="metric"><strong>몸 인식 비율</strong><span>${Math.round(latestReport.summary.detection_rate * 100)}%</span></div>
             <div class="metric"><strong>분석 신뢰도</strong><span>카메라 ${reliability.camera_count}대 · ${Math.round(reliability.analysis_confidence * 100)}%</span></div>
             ${trainingMode === "competition" ? `<div class="metric"><strong>학습 데이터 품질</strong><span>${dataQuality.quality_level === "high" ? "높음" : dataQuality.quality_level === "medium" ? "보통" : "낮음"} · 인식 ${Math.round(dataQuality.recognition_rate * 100)}%${dataQuality.usable_for_learning ? " · 학습 후보" : " · 추가 촬영 권장"}</span></div>` : ""}
-            <div class="metric"><strong>학습 전송 상태</strong><span id="reportCloudSyncStatus" role="status">${escapeHtml(document.getElementById("cloudSyncStatus")?.textContent || "저장 상태 확인 중")}</span></div>
+            <div class="metric"><strong>학습 전송 상태</strong><span id="reportCloudSyncStatus" role="status">${escapeHtml(globalThis.poomsaeI18n?.sourceText(document.getElementById("cloudSyncStatus")) || document.getElementById("cloudSyncStatus")?.textContent || "저장 상태 확인 중")}</span></div>
             <div class="metric"><strong>동작별 장면</strong><span>${latestReport.segments.length}개</span></div>
           </div>
           <div class="result-card" style="margin-top:14px;">
@@ -12133,7 +12168,7 @@ function applyBannerToDom(config) {
       }
       function showReportOutput() {
         const text = formatReportText();
-        reportOutput.value = text || "아직 생성된 리포트가 없습니다. 먼저 평가를 실행하세요.";
+        setReportOutput(text || "아직 생성된 리포트가 없습니다. 먼저 평가를 실행하세요.");
         showResultPage();
       }
       function loadImageAsync(src) {
@@ -12193,9 +12228,15 @@ function applyBannerToDom(config) {
           if (fill) { ctx.fillStyle = fill; ctx.fill(); }
           if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
         }
-        function text(value, x, y, size, color = "#111827", weight = "400") {
+        function text(value, x, y, size, color = "#111827", weight = "400", maxWidth = 1290 - x) {
           ctx.fillStyle = color;
           ctx.font = `${weight} ${size}px Arial, "Malgun Gothic", sans-serif`;
+          // 영어는 글이 길어 칸을 넘을 수 있으므로 들어갈 때까지 글자를 줄인다(한국어 화면은 그대로).
+          if (globalThis.poomsaeI18n?.language === "en") {
+            for (let fit = size; fit > 12 && ctx.measureText(value).width > maxWidth; fit -= 1) {
+              ctx.font = `${weight} ${fit}px Arial, "Malgun Gothic", sans-serif`;
+            }
+          }
           ctx.textBaseline = "top";
           ctx.fillText(value, x, y);
         }
@@ -12204,7 +12245,10 @@ function applyBannerToDom(config) {
           ctx.fillStyle = color;
           let line = "";
           let yy = y;
-          for (const ch of value) {
+          // 영어는 낱말 단위로, 한국어는 기존처럼 글자 단위로 줄을 나눈다.
+          const english = globalThis.poomsaeI18n?.language === "en";
+          const pieces = english ? (String(globalThis.poomsaeI18n.text(value)).match(/\S+\s*/g) || []) : value;
+          for (const ch of pieces) {
             const test = line + ch;
             if (ctx.measureText(test).width > w && line) {
               ctx.fillText(line, x, yy);
@@ -12219,11 +12263,11 @@ function applyBannerToDom(config) {
         }
         function metric(label, value, x, y, w) {
           rr(x, y, w, 124, 16, "#ffffff", "#d9dee8");
-          text(label, x + 22, y + 22, 23, "#6b7280", "700");
-          text(String(value), x + 22, y + 62, 36, "#111827", "800");
+          text(label, x + 22, y + 22, 23, "#6b7280", "700", w - 36);
+          text(String(value), x + 22, y + 62, 36, "#111827", "800", w - 36);
         }
         function bar(label, value, x, y, w) {
-          text(label, x, y, 24, "#374151", "700");
+          text(label, x, y, 24, "#374151", "700", 142);
           rr(x + 150, y + 7, w, 20, 10, "#e5e7eb");
           rr(x + 150, y + 7, Math.max(0, Math.min(w, w * value / 100)), 20, 10, "#1665d8");
           text(String(value), x + 150 + w + 20, y - 2, 26, "#111827", "800");
@@ -12348,7 +12392,7 @@ function applyBannerToDom(config) {
           }
         });
 
-        reportOutput.value = "A4 리포트 JPG가 생성되었습니다.\n\nPC: 자동 저장이 안 되면 `JPG 새 탭으로 열기`를 눌러 저장하세요.\n폰/태블릿: 이미지를 길게 눌러 사진으로 저장하세요.";
+        setReportOutput("A4 리포트 JPG가 생성되었습니다.\n\nPC: 자동 저장이 안 되면 `JPG 새 탭으로 열기`를 눌러 저장하세요.\n폰/태블릿: 이미지를 길게 눌러 사진으로 저장하세요.");
       }
       function formatDuration(seconds) {
         return Number.isFinite(seconds) ? `${seconds.toFixed(1)}초` : "-";
@@ -16439,7 +16483,7 @@ function applyBannerToDom(config) {
         replayAllBtn.disabled = true;
         replayWeakBtn.disabled = true;
         reanalyzeBtn.disabled = !selectedFile || !videoDecodeReady(video);
-        reportOutput.value = "";
+        setReportOutput("");
         jpgPreviewBox.style.display = "none";
         jpgPreview.removeAttribute("src");
         jpgOpenLink.href = "#";
@@ -16812,7 +16856,7 @@ function applyBannerToDom(config) {
         jpgBtn.disabled = false;
         replayAllBtn.disabled = false;
         replayWeakBtn.disabled = false;
-        reportOutput.value = formatReportText();
+        setReportOutput(formatReportText());
       }
       async function startAnalysis() {
         if (isAnalyzing) {
@@ -17904,7 +17948,7 @@ function applyBannerToDom(config) {
         replayAllBtn.disabled = true;
         replayWeakBtn.disabled = true;
         latestReport = null;
-        reportOutput.value = "";
+        setReportOutput("");
         jpgPreviewBox.style.display = "none";
         jpgPreview.removeAttribute("src");
         jpgOpenLink.href = "#";
@@ -18159,7 +18203,7 @@ function applyBannerToDom(config) {
             { type: "bad", text: "분석 중 오류가 발생했습니다. 같은 영상을 다시 분석할 수 있도록 복구했습니다." },
             { type: "caution", text: "오류가 반복되면 영상을 짧게 자르거나, 브라우저를 새로고침한 뒤 다시 시도하세요." }
           ]);
-          if (!hadReport) reportOutput.value = "";
+          if (!hadReport) setReportOutput("");
         } finally {
           isAnalyzing = false;
           // 분석 종료 후 영상 조작 복원.
@@ -18351,7 +18395,7 @@ function applyBannerToDom(config) {
         jpgBtn.disabled = true;
         replayAllBtn.disabled = true;
         replayWeakBtn.disabled = true;
-        reportOutput.value = "";
+        setReportOutput("");
         jpgPreviewBox.style.display = "none";
         jpgPreview.removeAttribute("src");
         jpgOpenLink.href = "#";
@@ -18459,7 +18503,7 @@ function applyBannerToDom(config) {
         reanalyzeBtn.disabled = !selectedFile || !videoDecodeReady(video);
         replayAllBtn.disabled = true;
         replayWeakBtn.disabled = true;
-        reportOutput.value = "";
+        setReportOutput("");
         jpgPreviewBox.style.display = "none";
         jpgPreview.removeAttribute("src");
         jpgOpenLink.href = "#";
@@ -18473,7 +18517,8 @@ function applyBannerToDom(config) {
       boundarySensitivitySelect.addEventListener("change", () => {
         clearAnalysisOnly();
         updateAnalyzeButtonState();
-        const label = boundarySensitivitySelect.options[boundarySensitivitySelect.selectedIndex].textContent;
+        const option = boundarySensitivitySelect.options[boundarySensitivitySelect.selectedIndex];
+        const label = globalThis.poomsaeI18n?.sourceText(option) || option.textContent;
         renderReport([{ type: "caution", text: `구간 감지 민감도를 '${label}'으로 변경했습니다. 분석 시작을 누르면 동작 전환점을 다시 찾습니다.` }]);
       });
       document.querySelectorAll("[data-mode]").forEach((tab) => {
@@ -18513,7 +18558,7 @@ function applyBannerToDom(config) {
           cameraView = tab.dataset.view || "front";
           updateCameraViewUi();
           const info = CAMERA_VIEW_INFO[cameraView];
-          renderReport([{ type: "caution", text: `촬영 방식을 '${tab.dataset.label || tab.querySelector("strong")?.textContent || cameraView}'으로 설정했습니다. ${info ? info.guide : ""}` }]);
+          renderReport([{ type: "caution", text: `촬영 방식을 '${tab.dataset.label || globalThis.poomsaeI18n?.sourceText(tab.querySelector("strong")) || tab.querySelector("strong")?.textContent || cameraView}'으로 설정했습니다. ${info ? info.guide : ""}` }]);
         });
       });
       if (fileInputB) {
